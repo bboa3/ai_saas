@@ -653,6 +653,9 @@ function _populate_default_apps(frm, force) {
 \t// declares, minus the apps the plan tier does not include (hrms needs Profissional/Premium).
 \t// Filled when the document is new / the grid is empty, and again whenever the segment
 \t// changes. Sales can still add, remove or reorder rows before submitting.
+\t// Only while the contract is a draft: after submit the grid is what provisioning used
+\t// (and is not editable), so a plan change must leave it alone.
+\tif (frm.doc.docstatus !== 0) return;
 \tif (!force && !(frm.doc.__islocal || !(frm.doc.mz_apps_to_install || []).length)) return;
 \tfrappe.call({
 \t\tmethod: 'ai_saas.saas.provisioning.get_apps_for_segment',
