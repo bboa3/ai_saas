@@ -12,6 +12,7 @@
 		"customer_name",
 		"contact_email",
 		"contact_password",
+		"app_secret",
 		"status",
 		"attempts",
 		"provisioned_at",
@@ -63,6 +64,13 @@
 			"fieldname": "contact_password",
 			"fieldtype": "Password",
 			"label": "Senha do Contacto"
+		},
+		{
+			"fieldname": "app_secret",
+			"fieldtype": "Password",
+			"label": "Chave da app Patrão",
+			"read_only": 1,
+			"description": "Partilhada com a instância (site_config mz_app_secret): assina os bilhetes de entrada da app e o diretório de telemóveis."
 		},
 		{
 			"fieldname": "status",
@@ -131,7 +139,7 @@
 		}
 	],
 	"links": [],
-	"modified": "2026-04-19 00:00:00",
+	"modified": "2026-12-18 00:00:00",
 	"modified_by": "Administrator",
 	"module": "AI SaaS",
 	"name": "MZ Tenant Provisioning",

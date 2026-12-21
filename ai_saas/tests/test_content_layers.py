@@ -73,7 +73,7 @@ class TestContentLayers(FrappeTestCase):
 			"email": EMAIL,
 			"company_name": "Padaria Teste",
 			"segment": self.segment,
-			"tax_regime": "Normal (16%)",
+			"tax_regime": "Normal do IVA",
 		}
 		args.update(overrides)
 		with patch("ai_saas.saas.content.frappe.sendmail") as sendmail:
@@ -110,7 +110,7 @@ class TestContentLayers(FrappeTestCase):
 		)
 		self.assertEqual(
 			(lead.mz_fiscal_alerts, lead.mz_segment, lead.mz_tax_regime, lead.company_name, lead.source),
-			(1, self.segment, "Normal (16%)", "Padaria Teste", "Alerta Fiscal"),
+			(1, self.segment, "Normal do IVA", "Padaria Teste", "Alerta Fiscal"),
 		)
 		opp = self._opp()
 		self.assertEqual(

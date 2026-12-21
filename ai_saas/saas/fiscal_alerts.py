@@ -18,7 +18,7 @@ import frappe
 from frappe.utils import cint, formatdate, getdate, nowdate
 
 from ai_saas.saas.alerts import notify_ops
-from ai_saas.saas.settings import get_settings
+from ai_saas.saas.settings import TAX_REGIME_ISPC, get_settings
 from ai_saas.utils.dates import holiday_dates, holiday_list_covers, subtract_business_days
 
 FOOTER = (
@@ -83,7 +83,7 @@ def eligible_leads(obligation) -> list:
 			return []
 		filters["mz_segment"] = ("in", segments)
 	if obligation.requires_vat:
-		filters["mz_tax_regime"] = ("not in", ["Isento"])
+		filters["mz_tax_regime"] = ("not in", [TAX_REGIME_ISPC])
 	return frappe.get_all(
 		"Lead",
 		filters=filters,

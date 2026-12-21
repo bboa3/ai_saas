@@ -9,8 +9,7 @@ from frappe.utils import validate_email_address
 
 from ai_saas.api.signup import _limit
 from ai_saas.saas import content, crm
-
-TAX_REGIMES = ("Normal (16%)", "Regime Especial/Reduzida", "Isento", "Não sei")
+from ai_saas.saas.settings import TAX_REGIMES
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

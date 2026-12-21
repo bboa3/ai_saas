@@ -158,6 +158,27 @@ class TestTenantLifecycle(FunnelTestCase):
 		self.assertEqual(str(frappe.db.get_value("Contract", doc.name, "start_date")), str(new_end))
 
 	@patch("ai_saas.saas.tenant_lifecycle.run_cmd")
+	def test_reactivating_tells_the_app_users_and_survives_a_failure(self, run_cmd):
+		doc, prov = self._make_trial(start_date=add_days(nowdate(), -1))
+		notices = lambda: [c for c in run_cmd.call_args_list if tenant_lifecycle.APP_NOTICE_METHOD in c.args[0]]  # noqa: E731
+		tenant_lifecycle.suspend(doc.name, notify=False)
+		self.assertFalse(notices())
+
+		def fail_notice(cmd, *args):
+			if tenant_lifecycle.APP_NOTICE_METHOD in cmd:
+				raise tenant_lifecycle.ProvisioningError("instância antiga")
+
+		run_cmd.side_effect = fail_notice
+		new_end = add_days(nowdate(), 7)
+		tenant_lifecycle.reactivate(doc.name, new_start_date=new_end, notify=False)
+		self.assertEqual(len(notices()), 1)
+		prov.reload()
+		self.assertEqual(prov.status, "Active")
+		# Já ativa: reativar outra vez não volta a avisar.
+		tenant_lifecycle.reactivate(doc.name, new_start_date=new_end, notify=False)
+		self.assertEqual(len(notices()), 1)
+
+	@patch("ai_saas.saas.tenant_lifecycle.run_cmd")
 	def test_every_act_reports_to_the_opportunity(self, run_cmd):
 		"""The Opportunity is the ledger: expiry, overdue, reactivation and closure each
 		land on it as a stage — and an expired trial stays Open, so G2 can still talk to it."""

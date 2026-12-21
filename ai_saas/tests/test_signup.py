@@ -164,7 +164,7 @@ class TestSignup(FrappeTestCase):
 	def _walk_to_step3(self, domain=None, tax_id="400123456"):
 		r = signup._start("Teste Signup", EMAIL, "+258841234567", PLAN, domain)
 		token = r["token"]
-		signup._update(token, 2, {"company_name": COMPANY, "tax_id": tax_id, "tax_regime": "Normal (16%)",
+		signup._update(token, 2, {"company_name": COMPANY, "tax_id": tax_id, "tax_regime": "Normal do IVA",
 		                          "industry": self.industry, "address": "Av. 25 de Setembro, 1234, Bairro Central, Maputo"})
 		signup._update(token, 3, {"subdomain": SLUG, "plan": PLAN, "terms_accepted": 1})
 		return token
@@ -184,7 +184,7 @@ class TestSignup(FrappeTestCase):
 		self.assertTrue(opp.mz_stage_since)
 
 		# step 2 teaches the Lead what the form learnt and restarts the clock
-		signup._update(r["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal (16%)",
+		signup._update(r["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal do IVA",
 		                               "industry": self.industry, "address": "Av. 25 de Setembro, 1234, Maputo"})
 		lead = frappe.db.get_value("Lead", doc.lead, ["company_name", "mz_segment", "city"], as_dict=True)
 		self.assertEqual((lead.company_name, lead.mz_segment, lead.city), (COMPANY, self.industry, "Maputo"))
@@ -204,7 +204,7 @@ class TestSignup(FrappeTestCase):
 		self.assertEqual((r1["state"], r1["step"]), ("continue", 2))
 		first = frappe.get_doc("MZ Signup", {"resume_token": r1["token"]})
 		self.assertEqual((first.status, first.email), ("Started", EMAIL))
-		signup._update(r1["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal (16%)",
+		signup._update(r1["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal do IVA",
 		                                "industry": self.industry, "address": "Av. 25 de Setembro, 1234, Bairro Central, Maputo"})
 
 		r2 = signup._start("Outra Pessoa", EMAIL.upper(), "+258000000000", PLAN)
@@ -226,7 +226,7 @@ class TestSignup(FrappeTestCase):
 		st = signup._status(r1["token"])
 		self.assertEqual(st["state"], "continue")
 		self.assertEqual(st["fields"]["full_name"], "Teste Signup")       # its own data still comes back
-		out = signup._update(r1["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal (16%)",
+		out = signup._update(r1["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal do IVA",
 		                                      "industry": self.industry, "address": "Av. 25 de Setembro, 1234, Bairro Central, Maputo"})
 		self.assertEqual(out["state"], "continue")
 		self.assertEqual(frappe.db.get_value("MZ Signup", {"resume_token": r1["token"]}, "status"), "Started")
@@ -245,7 +245,7 @@ class TestSignup(FrappeTestCase):
 		mail.assert_called_once()                                        # the inbox hears about it...
 		self.assertEqual((r["state"], r["step"]), ("continue", 2))       # ...the browser carries on
 		self.assertNotIn("duplicate_of_account", signup._status(r["token"]).get("fields", {}))
-		signup._update(r["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal (16%)",
+		signup._update(r["token"], 2, {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal do IVA",
 		                               "industry": self.industry, "address": "Av. 25 de Setembro, 1234, Bairro Central, Maputo"})
 		signup._update(r["token"], 3, {"subdomain": SLUG, "plan": PLAN, "terms_accepted": 1})
 		with patch("ai_saas.api.signup._alert_ops") as alert:
@@ -272,7 +272,7 @@ class TestSignup(FrappeTestCase):
 		"""Address needs a city; a one-line address may not name one. The step asks, keeps
 		what was typed, and never asks again unless the address itself changes."""
 		r = signup._start("Teste Signup", EMAIL, "", PLAN)
-		step2 = {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal (16%)",
+		step2 = {"company_name": COMPANY, "tax_id": "400123456", "tax_regime": "Normal do IVA",
 		         "industry": self.industry, "address": "Av. 25 de Setembro"}
 		out = signup._update(r["token"], 2, dict(step2))
 		self.assertEqual(out["state"], "need_city")                  # asked, not thrown
@@ -311,7 +311,7 @@ class TestSignup(FrappeTestCase):
 			signup._update(r["token"], 2, {"company_name": COMPANY, "tax_id": "12"})
 		with self.assertRaises(frappe.PermissionError):
 			signup._update("0000", 2, {"company_name": COMPANY})
-		r2 = signup._update(r["token"], 2, {"company_name": COMPANY, "tax_id": "400-123-456", "tax_regime": "Normal (16%)",
+		r2 = signup._update(r["token"], 2, {"company_name": COMPANY, "tax_id": "400-123-456", "tax_regime": "Normal do IVA",
 		                                     "industry": self.industry, "address": "Av. 25 de Setembro, 1234, Bairro Central, Maputo"})
 		self.assertEqual(r2["step"], 3)
 		self.assertEqual(frappe.db.get_value("MZ Signup", {"resume_token": r["token"]}, "tax_id"), "400123456")

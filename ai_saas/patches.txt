@@ -8,3 +8,4 @@ ai_saas.patches.v1.drop_multipay_payment_request_doctype
 ai_saas.patches.v1.fix_autoincrement_child_tables
 ai_saas.patches.v1.fix_tipo_de_negocio_autoincrement
 ai_saas.patches.v1.spell_fatura
+ai_saas.patches.v1.two_tax_regimes

@@ -39,6 +39,7 @@ from ai_saas.saas.settings import get_settings
 
 ARCHIVE_TIMEOUT = 1800  # backup + drop-site of a full tenant site
 MAINTENANCE_TIMEOUT = 60
+APP_NOTICE_METHOD = "erpnext_mz.patrao.push.notify_account_active"
 
 
 # ---------------------------------------------------------------------------
@@ -98,6 +99,7 @@ def reactivate(contract_name, new_start_date=None, force=False, notify=True):
 			"(start_date do contrato) — sem ela o motor volta a suspendê-lo amanhã."
 		)
 
+	was_suspended = prov.status == "Suspended"
 	_set_maintenance_mode(prov, on=False)
 	if is_trial and new_start_date:
 		frappe.db.set_value("Contract", contract_name, "start_date", getdate(new_start_date))
@@ -108,6 +110,8 @@ def reactivate(contract_name, new_start_date=None, force=False, notify=True):
 	crm.report_for_contract(contract_name, crm.STAGE_ACCOUNT_CREATED if is_trial else crm.STAGE_ACTIVATED)
 	if notify:
 		send_lifecycle_email("reactivated", contract_name, new_trial_end=new_start_date or "")
+	if was_suspended:
+		_notify_app_users(prov)
 
 
 def archive(contract_name, notify=True):
@@ -318,6 +322,17 @@ def _set_maintenance_mode(prov, on: bool):
 	bench = get_bench_cmd()
 	_run(prov, [bench, "--site", prov.site_name, "set-maintenance-mode", "on" if on else "off"],
 	     "set-maintenance-mode", MAINTENANCE_TIMEOUT)
+
+
+def _notify_app_users(prov):
+	"""Tell the people using the Patrão app that the account is back. Their push tokens live in
+	the tenant, so the notice is born there. A courtesy: the site is already on, so a failure
+	(an older tenant without the method) is only logged, never undoes the reactivation."""
+	try:
+		_run(prov, [get_bench_cmd(), "--site", prov.site_name, "execute", APP_NOTICE_METHOD],
+		     "patrao-conta-ativa", MAINTENANCE_TIMEOUT)
+	except Exception:
+		frappe.log_error(title=f"Patrão: aviso de conta ativa em {prov.site_name} falhou", message=frappe.get_traceback())
 
 
 def _run(prov, cmd, step, timeout):

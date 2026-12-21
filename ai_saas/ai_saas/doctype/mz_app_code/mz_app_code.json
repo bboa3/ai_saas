@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "creation": "2026-12-18 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "links": [],
+ "modified": "2026-12-18 00:00:00",
+ "modified_by": "Administrator",
+ "module": "AI SaaS",
+ "name": "MZ App Code",
+ "owner": "Administrator",
+ "field_order": [
+  "phone",
+  "email",
+  "purpose",
+  "code_hash",
+  "expires_at",
+  "attempts",
+  "verified",
+  "channel"
+ ],
+ "fields": [
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Telemóvel",
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "purpose",
+   "fieldtype": "Select",
+   "label": "Para",
+   "options": "Login\nDelete Account\nLink Phone",
+   "default": "Login",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "code_hash",
+   "fieldtype": "Data",
+   "label": "Código (hash)",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "expires_at",
+   "fieldtype": "Datetime",
+   "label": "Expira em",
+   "reqd": 1
+  },
+  {
+   "fieldname": "attempts",
+   "fieldtype": "Int",
+   "label": "Tentativas",
+   "default": "0"
+  },
+  {
+   "fieldname": "verified",
+   "fieldtype": "Check",
+   "label": "Verificado",
+   "default": "0"
+  },
+  {
+   "fieldname": "channel",
+   "fieldtype": "Data",
+   "label": "Enviado por",
+   "read_only": 1
+  }
+ ],
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "description": "Códigos de entrada da app Patrão. Guarda só o hash do código."
+}

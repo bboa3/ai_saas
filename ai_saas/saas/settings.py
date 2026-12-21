@@ -17,6 +17,12 @@ DEFAULT_BOOKING_URL = "https://calendly.com/arlindoboa/chamada-de-ativacao-mozec
 # The Holiday List the fiscal alert counts business days against (erp.local ships one).
 DEFAULT_HOLIDAY_LIST = "Feriado Moçambicano"
 GUIDE_EMAIL_TEMPLATE = "MozEconomia Cloud - Guia Sectorial"
+# The two tax regimes a company can be in since 1 Jan 2026 (Lei 10/2025 revoked the VAT
+# exemption and simplified regimes; Lei 9/2025 sets the ISPC). Signup, leads, the fiscal
+# alerts and the tenant profile (erpnext_mz MZ Company Setup) all use these exact values.
+TAX_REGIME_NORMAL = "Normal do IVA"
+TAX_REGIME_ISPC = "ISPC"
+TAX_REGIMES = (TAX_REGIME_NORMAL, TAX_REGIME_ISPC)
 
 
 def get_settings():

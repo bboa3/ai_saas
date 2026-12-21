@@ -543,6 +543,15 @@ def _collect_customer_profile(prov) -> dict:
 
 		data = {}
 
+		# ── Tax regime chosen at signup ─────────────────────────────────────────
+		# The tenant creates its IVA templates from MZ Company Setup.tax_regime, so the
+		# regime must arrive with the profile: an ISPC company must not open on IVA 16%.
+		from ai_saas.saas.settings import TAX_REGIMES
+
+		regime = frappe.db.get_value("MZ Signup", {"contract": prov.contract}, "tax_regime")
+		if regime in TAX_REGIMES:
+			data["tax_regime"] = regime
+
 		# ── Direct Customer fields ──────────────────────────────────────────────
 		customer = frappe.db.get_value(
 			"Customer",
@@ -713,6 +722,24 @@ def _step_setup_smtp(prov) -> None:
 			title=f"AI SaaS: SMTP setup skipped for {prov.site_name}",
 			message=str(exc),
 		)
+
+
+def _step_link_patrao(prov) -> None:
+	"""Liga a instância à app Patrão (chave partilhada, telemóvel do dono e
+	diretório). Não deixa falhar o provisionamento: a empresa funciona na web
+	sem isto, e ai_saas.saas.patrao.link_tenant repara depois."""
+	from ai_saas.saas.patrao import link_tenant
+
+	try:
+		count = link_tenant(prov.name)
+		# A chave fica cifrada (__Auth), mas este `prov` ainda tem o campo vazio: o próximo
+		# prov.save() apagava-a (o Frappe remove a senha de um campo Password vazio). Com o
+		# marcador, as gravações seguintes deixam-na como está.
+		prov.app_secret = "*" * 10
+		_append_log(prov, f"Ligado à app Patrão ({count} utilizador(es) com telemóvel).")
+	except Exception as exc:
+		_append_log(prov, f"Ligação à app Patrão falhou (repara-se com link_tenant): {exc}")
+		frappe.log_error(title=f"Patrão: ligação de {prov.site_name} falhou", message=frappe.get_traceback())
 
 
 def _step_notify_customer(prov) -> None:
@@ -1102,6 +1129,7 @@ PROVISIONING_STEPS = (
 	_step_seed_company_profile,
 	_step_apply_scheduler_policy,
 	_step_setup_smtp,
+	_step_link_patrao,
 	_step_notify_customer,
 )
 

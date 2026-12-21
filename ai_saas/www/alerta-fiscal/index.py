@@ -9,12 +9,10 @@ import os
 
 import frappe
 
-from ai_saas.saas.settings import get_settings
+from ai_saas.saas.settings import TAX_REGIMES, get_settings
 
 no_cache = 1
 no_breadcrumbs = 1
-
-TAX_REGIMES = ["Normal (16%)", "Regime Especial/Reduzida", "Isento", "Não sei"]
 
 
 def get_context(context):

@@ -52,7 +52,7 @@ class TestFiscalAlerts(FrappeTestCase):
 					"status": "Lead",
 					"mz_fiscal_alerts": 0 if key == "unflagged" else 1,
 					"unsubscribed": 1 if key == "left" else 0,
-					"mz_tax_regime": "Isento" if key == "isento" else "Normal (16%)",
+					"mz_tax_regime": "ISPC" if key == "isento" else "Normal do IVA",
 					"mz_segment": self.other_segment if key == "other" else self.segment_with_iva,
 				}
 			).insert(ignore_permissions=True)

@@ -64,7 +64,9 @@ def build_context(context, domain):
 	from ai_saas.saas.mz_address import CITY_PROVINCE
 
 	context.cities = sorted(CITY_PROVINCE)
-	context.tax_regimes = ["Normal (16%)", "Regime Especial/Reduzida", "Isento", "Não sei"]
+	from ai_saas.saas.settings import TAX_REGIMES
+
+	context.tax_regimes = list(TAX_REGIMES)
 	context.trial_days = frappe.db.get_single_value("MZ SaaS Settings", "trial_length_days") or 14
 
 	plan = (frappe.form_dict.get("plan") or "").strip()
