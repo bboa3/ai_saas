@@ -676,12 +676,14 @@ class TestTestCompanyIsSafe(FrappeTestCase):
 		self.conf.stop()
 
 	def _signed(self, **extra):
-		return patrao.sign({"site": frappe.local.site, "user": "teste@b.mz", **extra}, "chave-teste")
+		payload = {"site": frappe.local.site, "user": "teste@b.mz", "expires_at": int(time.time()) + 60}
+		return patrao.sign({**payload, **extra}, "chave-teste")
 
 	def test_no_delete_code_and_no_deletion_on_the_test_company(self):
 		for endpoint in (api.request_delete_code, api.confirm_delete):
-			with self.assertRaises(frappe.PermissionError):
+			with self.assertRaises(frappe.PermissionError) as refused:
 				endpoint(frappe.local.site, self._signed(code="135790"))
+			self.assertEqual(refused.exception.error_code, "test_company")
 
 	def test_nobody_is_the_owner_of_the_test_company(self):
 		self.assertFalse(patrao.is_owner(patrao.test_prov(), "teste@b.mz"))
@@ -693,6 +695,126 @@ class TestTestCompanyIsSafe(FrappeTestCase):
 			return_value=[frappe._dict(site=frappe.local.site, user="a@b.mz", full_name="A")],
 		):
 			self.assertEqual(patrao.accounts_for_email("a@b.mz"), [])
+
+
+class TestOwnCompany(FrappeTestCase):
+	"""A empresa do controlo (MOZ ECONOMIA, SA em produção): a equipa entra pelo diretório,
+	com o código enviado, como a de qualquer cliente. O diretório é simulado: as linhas
+	reais deste site não são tocadas."""
+
+	STAFF = "258840000002"
+	CONF: ClassVar[dict] = {
+		"mz_app_secret": "chave-controlo",
+		"mz_app_test_company": None,
+	}
+
+	def setUp(self):
+		frappe.local.response = frappe._dict()
+		self.conf = patch.dict(frappe.local.conf, self.CONF)
+		self.conf.start()
+		self.rows = [frappe._dict(site=frappe.local.site, user="equipa@b.mz", full_name="Equipa")]
+		real = frappe.get_all
+
+		def get_all(doctype, *args, **kwargs):
+			if doctype == "MZ App Login":
+				phone = (kwargs.get("filters") or {}).get("phone")
+				return [r for r in self.rows if phone == self.STAFF] if phone else []
+			return real(doctype, *args, **kwargs)
+
+		self.directory = patch.object(frappe, "get_all", side_effect=get_all)
+		self.directory.start()
+		frappe.db.delete("MZ App Code", {"phone": ("in", [self.STAFF, "258840000001"])})
+
+	def tearDown(self):
+		self.directory.stop()
+		self.conf.stop()
+		frappe.db.delete("MZ App Code", {"phone": ("in", [self.STAFF, "258840000001"])})
+		frappe.db.commit()
+
+	def _signed(self, **extra):
+		payload = {"site": frappe.local.site, "user": "equipa@b.mz", "expires_at": int(time.time()) + 60}
+		return patrao.sign({**payload, **extra}, "chave-controlo")
+
+	def test_the_site_key_links_it_and_the_default_company_names_it(self):
+		with patch.object(frappe.defaults, "get_global_default", return_value="MOZ ECONOMIA, SA"):
+			self.assertEqual(patrao.own_prov().customer_name, "MOZ ECONOMIA, SA")
+		with patch.dict(frappe.local.conf, {"mz_app_secret": None}):
+			self.assertIsNone(patrao.own_prov())
+
+	def test_staff_sign_in_with_a_sent_code(self):
+		with patch.object(api, "send_code", return_value="whatsapp") as send:
+			self.assertEqual(api.request_code("840000002")["channel"], "whatsapp")
+		send.assert_called_once()
+		self.assertFalse(send.call_args.kwargs.get("new"))  # mensagem de entrada, não de criar conta
+		code = send.call_args.args[1]
+		(company,) = api.verify_code("840000002", code)["companies"]
+		self.assertEqual(company["name"], patrao.own_prov().customer_name)
+		self.assertEqual(company["url"], f"https://{frappe.local.site}")
+		payload = patrao.verify_signed(company["ticket"], "chave-controlo")
+		self.assertEqual((payload["site"], payload["user"]), (frappe.local.site, "equipa@b.mz"))
+
+	def test_a_number_outside_the_directory_has_no_company(self):
+		with patch.object(api, "send_code", return_value="whatsapp") as send:
+			api.request_code("840000003")
+		self.assertTrue(send.call_args.kwargs.get("new"))
+		self.assertEqual(patrao.accounts_for_phone("258840000003"), [])
+		frappe.db.delete("MZ App Code", {"phone": "258840000003"})
+
+	def test_without_the_site_key_staff_do_not_enter(self):
+		with patch.dict(frappe.local.conf, {"mz_app_secret": None}):
+			self.assertEqual(patrao.accounts_for_phone(self.STAFF), [])
+
+	def test_the_control_sends_its_own_directory(self):
+		rows = [{"user": "equipa@b.mz", "phone": self.STAFF, "full_name": "Equipa"}]
+		signed = patrao.sign(
+			{"site": frappe.local.site, "rows": rows, "expires_at": int(time.time()) + 60}, "chave-controlo"
+		)
+		with patch.object(api, "replace_directory", return_value=1) as replace:
+			api.sync_directory(frappe.local.site, signed)
+		replace.assert_called_once_with(frappe.local.site, rows)
+		with self.assertRaises(frappe.PermissionError):
+			api.sync_directory(frappe.local.site, patrao.sign({"site": frappe.local.site}, "outra"))
+
+	def test_always_active_without_owner_plan_or_limits(self):
+		prov = patrao.own_prov()
+		self.assertEqual(patrao.account_state(prov)["state"], "ativa")
+		self.assertFalse(patrao.is_owner(prov, "equipa@b.mz"))
+		self.assertEqual(api.team_limit(frappe.local.site, self._signed())["allowed"], 0)
+		state = api.account_state(frappe.local.site, self._signed())
+		self.assertEqual((state["state"], state["owner"]), ("ativa", False))
+
+	def test_nothing_in_the_app_deletes_accounts_or_access(self):
+		for endpoint in (api.request_delete_code, api.confirm_delete):
+			with self.assertRaises(frappe.PermissionError) as refused:
+				endpoint(frappe.local.site, self._signed(code="000000"))
+			self.assertEqual(refused.exception.error_code, "test_company")
+
+	def test_no_accountant_opportunity_and_no_link_by_email(self):
+		self.assertIsNone(patrao.accountant_request(patrao.own_prov(), "equipa@b.mz", "x", "y", "z"))
+		self.rows[0].email = "equipa@b.mz"
+		with patch.object(frappe, "get_all", return_value=self.rows):
+			self.assertEqual(patrao.accounts_for_email("equipa@b.mz"), [])
+
+	def test_the_test_login_still_works_and_is_not_listed_twice(self):
+		test = {
+			"name": "Testes",
+			"logins": [{"phone": "84 000 0001", "code": "135790", "user": "equipa@b.mz"}],
+		}
+		with patch.dict(frappe.local.conf, {"mz_app_test_company": test}):
+			self.assertEqual(len(patrao.accounts_for_phone(self.STAFF)), 1)
+			(account,) = patrao.accounts_for_phone("258840000001")
+			self.assertTrue(account["prov"].test)
+			self.assertEqual(api.request_code("840000001")["channel"], "review")
+
+	def test_the_address_is_https_by_its_name_and_the_lan_address_in_development(self):
+		prov = patrao.own_prov()
+		for host, url in (
+			(frappe.local.site, f"https://{frappe.local.site}"),
+			("192.168.1.107:8000", "http://192.168.1.107:8000"),
+		):
+			request = frappe._dict(host=host, host_url=f"http://{host}/")
+			with patch.object(frappe.local, "request", request, create=True):
+				self.assertEqual(api._company_url(prov), url)
 
 
 class TestAccountantRequest(FrappeTestCase):

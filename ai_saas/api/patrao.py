@@ -25,6 +25,7 @@ from ai_saas.saas.patrao import (
 	create_code,
 	default_plan,
 	delete_account_on_request,
+	is_control,
 	is_mz_mobile,
 	is_owner,
 	normalize_email,
@@ -87,10 +88,11 @@ def verify_code(phone: str, code: str):
 
 
 def _company_url(prov) -> str:
-	"""O endereço da instância. A empresa de teste é o próprio controlo: o endereço por
-	onde a app chegou aqui (em desenvolvimento, o IP do computador na rede)."""
+	"""O endereço da instância. A empresa do controlo e a de teste são o próprio controlo:
+	o endereço por onde a app chegou aqui (em desenvolvimento, o IP do computador na rede).
+	Pelo nome do site é sempre https, mesmo que o pedido chegue do proxy em http."""
 	request = getattr(frappe.local, "request", None)
-	if prov.get("test") and request:
+	if is_control(prov) and request and request.host != prov.site_name:
 		return request.host_url.rstrip("/")
 	return f"https://{prov.site_name}"
 
@@ -141,11 +143,13 @@ def _signed_from_site(site: str, signed: str) -> tuple:
 	return prov, payload
 
 
-def _refuse_on_test_company(prov) -> None:
-	"""A empresa de teste é o próprio controlo: apagar contas ou acessos não se faz pela app."""
-	if prov.get("test"):
+def _refuse_on_control_company(prov) -> None:
+	"""A empresa do controlo (e a de teste): apagar contas ou acessos não se faz pela app."""
+	if is_control(prov):
 		throw_coded(
-			"test_company", _("Na empresa de teste não se apagam contas."), exc=frappe.PermissionError
+			"test_company",
+			_("Nesta empresa, as contas e os acessos gerem-se no MozEconomia Cloud."),
+			exc=frappe.PermissionError,
 		)
 
 
@@ -154,7 +158,7 @@ def request_delete_code(site: str, signed: str):
 	"""A instância pede o código para apagar a conta de um utilizador com sessão
 	(erpnext_mz.patrao.account). O código vai para o telemóvel desse utilizador."""
 	prov, payload = _signed_from_site(site, signed)
-	_refuse_on_test_company(prov)
+	_refuse_on_control_company(prov)
 	phone = phone_for(site, payload["user"])
 	if not phone:
 		throw_coded("phone_unknown", _("Este utilizador não tem telemóvel associado."))
@@ -169,7 +173,7 @@ def confirm_delete(site: str, signed: str):
 	"""Confere o código. Dono: a conta inteira é apagada (scope "account").
 	Membro da equipa: só o seu acesso (scope "user"), que a instância desativa."""
 	prov, payload = _signed_from_site(site, signed)
-	_refuse_on_test_company(prov)
+	_refuse_on_control_company(prov)
 	phone = phone_for(site, payload["user"])
 	if not phone:
 		throw_coded("phone_unknown", _("Este utilizador não tem telemóvel associado."))
@@ -186,11 +190,11 @@ def confirm_delete(site: str, signed: str):
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def team_limit(site: str, signed: str):
 	"""Quantos utilizadores o plano desta conta dá (Conta › Equipa, ao convidar). 0: sem limite
-	conhecido (sem plano no contrato, ou a empresa de teste)."""
+	conhecido (sem plano no contrato, ou a empresa do controlo)."""
 	from ai_saas.saas.activation import plan_users
 
 	prov, _payload = _signed_from_site(site, signed)
-	return {"allowed": 0 if prov.get("test") or not prov.contract else plan_users(prov.contract)}
+	return {"allowed": 0 if is_control(prov) or not prov.contract else plan_users(prov.contract)}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])

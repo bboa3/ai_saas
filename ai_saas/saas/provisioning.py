@@ -120,6 +120,23 @@ def apps_for_segment(segment=None, plan=None, domain=None) -> list:
 	return out
 
 
+def vat_groups_for_segment(segment=None) -> list:
+	"""The keys of the VAT groups a new tenant of this sector gets (Segment Intelligence Map >
+	Grupos de IVA), for erpnext_mz.setup.vat_groups on the tenant, which adds the common ones.
+	The grid holds the groups' names; the keys come from that catalogue (erpnext_mz is on the
+	control too). No segment, or no catalogue: none."""
+	if not segment or not frappe.db.exists("Segment Intelligence Map", segment):
+		return []
+	try:
+		from erpnext_mz.setup.vat_groups import CATALOGUE
+	except ImportError:
+		return []
+	keys = {name: key for key, (name, _rate, _reason) in CATALOGUE.items()}
+	rows = frappe.get_all("MZ Segment VAT Group", filters={"parenttype": "Segment Intelligence Map", "parent": segment},
+	                      pluck="vat_group", order_by="idx")
+	return list(dict.fromkeys(keys[r] for r in rows if r in keys))
+
+
 @frappe.whitelist()
 def get_apps_for_segment(segment=None, plan=None, domain=None) -> list:
 	"""Desk: the Contract form fills its Aplicações grid from the chosen segment, plan and domain."""
@@ -551,6 +568,11 @@ def _collect_customer_profile(prov) -> dict:
 		regime = frappe.db.get_value("MZ Signup", {"contract": prov.contract}, "tax_regime")
 		if regime in TAX_REGIMES:
 			data["tax_regime"] = regime
+
+		# ── VAT groups of the sector ────────────────────────────────────────────
+		# Always sent, even empty: the tenant then creates the common groups too.
+		segment = contract.get("mz_segment") or domain_profile(contract.get("mz_domain")).get("segment")
+		data["vat_groups"] = vat_groups_for_segment(segment)
 
 		# ── Direct Customer fields ──────────────────────────────────────────────
 		customer = frappe.db.get_value(

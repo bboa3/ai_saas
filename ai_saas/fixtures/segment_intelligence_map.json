@@ -247,7 +247,7 @@
     "parenttype": "Segment Intelligence Map"
    }
   ],
-  "modified": "2026-08-28 23:36:27.000000",
+  "modified": "2026-12-22 14:38:13.184852",
   "modulos_minimos": [
    {
     "modulo": "Faturação e Vendas",
@@ -471,6 +471,22 @@
     "parentfield": "aplicacoes",
     "parenttype": "Segment Intelligence Map",
     "doctype": "MZ Tenant App"
+   }
+  ],
+  "grupos_iva": [
+   {
+    "vat_group": "Medicamentos",
+    "parent": "Comércio a Retalho",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Redes Mosquiteiras",
+    "parent": "Comércio a Retalho",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
    }
   ]
  },
@@ -719,7 +735,7 @@
     "parenttype": "Segment Intelligence Map"
    }
   ],
-  "modified": "2026-08-28 23:36:27.000000",
+  "modified": "2026-12-22 14:38:13.184852",
   "modulos_minimos": [
    {
     "modulo": "Faturação e Vendas",
@@ -923,6 +939,22 @@
     "parentfield": "aplicacoes",
     "parenttype": "Segment Intelligence Map",
     "doctype": "MZ Tenant App"
+   }
+  ],
+  "grupos_iva": [
+   {
+    "vat_group": "Medicamentos",
+    "parent": "Distribuição & Atacado",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Redes Mosquiteiras",
+    "parent": "Distribuição & Atacado",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
    }
   ]
  },
@@ -3169,7 +3201,7 @@
     "parenttype": "Segment Intelligence Map"
    }
   ],
-  "modified": "2026-08-28 23:36:27.000000",
+  "modified": "2026-12-22 14:38:13.184852",
   "modulos_minimos": [
    {
     "modulo": "Faturação e Vendas",
@@ -3326,6 +3358,22 @@
     "parentfield": "aplicacoes",
     "parenttype": "Segment Intelligence Map",
     "doctype": "MZ Tenant App"
+   }
+  ],
+  "grupos_iva": [
+   {
+    "vat_group": "Ensino",
+    "parent": "Educação & Formação",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Explicações",
+    "parent": "Educação & Formação",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
    }
   ]
  },
@@ -3568,7 +3616,7 @@
     "parenttype": "Segment Intelligence Map"
    }
   ],
-  "modified": "2026-08-28 23:36:27.000000",
+  "modified": "2026-12-22 14:38:13.184852",
   "modulos_minimos": [
    {
     "modulo": "Gestão de Clientes (CRM)",
@@ -3751,6 +3799,29 @@
     "parentfield": "aplicacoes",
     "parenttype": "Segment Intelligence Map",
     "doctype": "MZ Tenant App"
+   }
+  ],
+  "grupos_iva": [
+   {
+    "vat_group": "Medicamentos",
+    "parent": "Saúde & Bem-Estar",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Material Ortopédico",
+    "parent": "Saúde & Bem-Estar",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Serviços de Saúde",
+    "parent": "Saúde & Bem-Estar",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
    }
   ]
  },
@@ -4771,7 +4842,7 @@
     "parenttype": "Segment Intelligence Map"
    }
   ],
-  "modified": "2026-08-28 23:36:27.000000",
+  "modified": "2026-12-22 14:38:13.184852",
   "modulos_minimos": [
    {
     "modulo": "Gestão de Stock e Armazéns",
@@ -4947,6 +5018,36 @@
     "parentfield": "aplicacoes",
     "parenttype": "Segment Intelligence Map",
     "doctype": "MZ Tenant App"
+   }
+  ],
+  "grupos_iva": [
+   {
+    "vat_group": "Insumos Agrícolas e Pesca",
+    "parent": "Agropecuária Comercial",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Rações",
+    "parent": "Agropecuária Comercial",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Produtos Veterinários",
+    "parent": "Agropecuária Comercial",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
+   },
+   {
+    "vat_group": "Serviços Agrícolas",
+    "parent": "Agropecuária Comercial",
+    "parentfield": "grupos_iva",
+    "parenttype": "Segment Intelligence Map",
+    "doctype": "MZ Segment VAT Group"
    }
   ]
  },

@@ -208,6 +208,37 @@ def test_prov():
 	)
 
 
+# ---------------------------------------------------------------------------
+# A empresa do próprio controlo (em produção, a MOZ ECONOMIA, SA em erp.mozeconomia.co.mz):
+# o site de gestão é uma instância como as outras, só que não foi provisionado por si
+# mesmo, por isso não está em MZ Tenant Provisioning. Liga-se à app como qualquer
+# instância, com mz_app_secret e mz_control_url no site_config, e o diretório chega pelo
+# mesmo caminho (erpnext_mz.patrao.directory.push, para o próprio controlo). A sua equipa
+# entra pelo telemóvel do seu utilizador, com o código enviado. Sem conta nem contrato:
+# está sempre ativa, ninguém é o dono, e nada pela app apaga contas ou acessos.
+# ---------------------------------------------------------------------------
+
+
+def own_prov():
+	"""A empresa do controlo, quando o controlo está ligado à app (mz_app_secret); senão None.
+	O nome é o da empresa predefinida do site."""
+	if not frappe.local.conf.get("mz_app_secret"):
+		return None
+	return frappe._dict(
+		name=None,
+		site_name=frappe.local.site,
+		customer_name=frappe.defaults.get_global_default("company") or frappe.local.site,
+		status="Active",
+		contract=None,
+		own=True,
+	)
+
+
+def is_control(prov) -> bool:
+	"""A empresa do controlo ou a de teste: o próprio site, sem provisionamento."""
+	return bool(prov and (prov.get("own") or prov.get("test")))
+
+
 def create_code(phone: str, purpose: str = "Login", fixed: str | None = None) -> str:
 	"""Novo código; anula os anteriores ainda por usar, para só o mais recente valer.
 	`phone` é o destino: um telemóvel ou, para ligar o número, um email."""
@@ -341,7 +372,7 @@ def verify_signed(token: str, secret: str) -> dict | None:
 
 def _prov_for_site(site: str):
 	if site and site == frappe.local.site:
-		return test_prov()
+		return own_prov() or test_prov()
 	return frappe.db.get_value(
 		"MZ Tenant Provisioning",
 		{"site_name": site},
@@ -351,10 +382,10 @@ def _prov_for_site(site: str):
 
 
 def site_secret(prov_name: str | None) -> str | None:
-	"""A chave da instância. A empresa de teste (sem provisionamento) usa a do seu
-	site_config, que é a mesma do lado da instância."""
+	"""A chave da instância. A empresa do controlo e a de teste (sem provisionamento)
+	usam a do seu site_config, que é a mesma do lado da instância."""
 	if not prov_name:
-		return frappe.local.conf.get("mz_app_secret") if test_prov() else None
+		return frappe.local.conf.get("mz_app_secret") if own_prov() or test_prov() else None
 	return frappe.utils.password.get_decrypted_password(
 		"MZ Tenant Provisioning", prov_name, "app_secret", raise_exception=False
 	)
@@ -386,10 +417,13 @@ def accounts_for_phone(phone: str) -> list[dict]:
 		order_by="creation asc",
 	):
 		prov = _prov_for_site(row.site)
+		# A empresa de teste entra só pelo seu código fixo (test_login), nunca pelo diretório.
 		if prov and prov.status in OPEN_STATUSES and not prov.get("test"):
 			out.append({"prov": prov, "user": row.user, "full_name": row.full_name})
 	login = test_login(phone)
-	if login:
+	if login and not any(
+		a["prov"].site_name == frappe.local.site and a["user"] == login["user"] for a in out
+	):
 		out.append({"prov": test_prov(), "user": login["user"], "full_name": login["user"]})
 	return out
 
@@ -525,7 +559,7 @@ def phone_for(site: str, user: str) -> str | None:
 
 def is_owner(prov, user: str) -> bool:
 	"""O dono é o utilizador do contacto do contrato, o que o registo criou."""
-	if not prov.name:  # a empresa de teste não tem dono
+	if not prov.name:  # a empresa do controlo e a de teste não têm dono
 		return False
 	owner = frappe.db.get_value("MZ Tenant Provisioning", prov.name, "contact_email")
 	return bool(owner) and owner.strip().lower() == (user or "").strip().lower()
@@ -630,7 +664,7 @@ def account_state(prov) -> dict:
 	subscrição (datas e estado, sem valores nem referências de pagamento)."""
 	from frappe.utils import nowdate
 
-	if prov.get("test"):
+	if is_control(prov):
 		return {"state": "ativa", "plan": None, "invoices": [], "receipts": []}
 
 	from ai_saas.saas.settings import get_settings
@@ -720,8 +754,8 @@ def accounts_for_email(email: str) -> list[dict]:
 		order_by="creation asc",
 	):
 		prov = _prov_for_site(row.site)
-		# A empresa de teste é o controlo: nunca se liga um número a um utilizador dele.
-		if prov and prov.status in OPEN_STATUSES and not prov.get("test"):
+		# Nunca se liga um número a um utilizador do controlo: lá, o telemóvel põe-se no Desk.
+		if prov and prov.status in OPEN_STATUSES and not is_control(prov):
 			out.append({"prov": prov, "user": row.user, "full_name": row.full_name})
 	return out
 
@@ -800,14 +834,14 @@ def _customer_of(prov) -> str | None:
 def accountant_request(
 	prov, user: str, service: str, company: str, contact: str, message: str = ""
 ) -> str | None:
-	"""Cria a Oportunidade e avisa a equipa. Devolve o nome da Oportunidade (None na empresa de teste)."""
+	"""Cria a Oportunidade e avisa a equipa. Devolve o nome da Oportunidade (None no controlo)."""
 	from frappe.utils import escape_html, get_url_to_form, nowdate
 
 	from ai_saas.saas.alerts import notify_ops
 	from ai_saas.saas.contract_lifecycle import _get_company
 
-	if prov.get("test"):
-		return None  # a empresa de teste não enche o CRM
+	if is_control(prov):
+		return None  # a equipa da MozEconomia não pede contabilista a si mesma
 	customer = _customer_of(prov)
 	if not customer:
 		frappe.throw(_("Não foi possível registar o pedido. Fale connosco pelo WhatsApp."))
