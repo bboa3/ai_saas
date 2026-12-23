@@ -6,7 +6,7 @@ app_email = "contacto@mozeconomia.co.mz"
 app_license = "mit"
 app_version = "1.0.0"
 
-required_apps = ["erpnext", "erpnext_mz"]
+required_apps = ["erpnext", "erpnext_mz", "mz_connect"]
 
 after_install = "ai_saas.install.after_install"
 before_migrate = "ai_saas.install.before_migrate"
@@ -46,6 +46,8 @@ scheduler_events = {
 		# Content layer 1 — the fiscal-deadline alert (window-based, skip-tolerant).
 		"ai_saas.saas.fiscal_alerts.send_due_alerts",
 	],
+	# App Patrão: relê os utilizadores de cada site. Um comando por site, por isso na fila longa.
+	"daily_long": ["ai_saas.saas.patrao.reconcile_directories"],
 	"hourly": [
 		"ai_saas.saas.provisioning.retry_stuck_provisioning",
 	],

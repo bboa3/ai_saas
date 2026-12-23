@@ -10,3 +10,5 @@ ai_saas.patches.v1.fix_tipo_de_negocio_autoincrement
 ai_saas.patches.v1.spell_fatura
 ai_saas.patches.v1.two_tax_regimes
 ai_saas.patches.v1.converted_regimes_to_normal
+ai_saas.patches.v1.site_keys_live_on_the_site
+ai_saas.patches.v1.app_codes_live_in_the_cache

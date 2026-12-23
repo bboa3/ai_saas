@@ -56,7 +56,8 @@ RESET_LINK_METHOD = "erpnext_mz.utils.tenant_access.generate_user_reset_link"
 # lead's segment declares (Segment Intelligence Map > Aplicações). Base apps go on
 # `bench new-site`; segment apps are installed one by one afterwards, so a failing extra
 # never costs the customer the account.
-BASE_APPS = ("erpnext", "erpnext_mz")
+# mz_connect links the tenant to this site (app Patrão, account): its install creates the key.
+BASE_APPS = ("erpnext", "erpnext_mz", "mz_connect")
 # Apps erpnext_mz integrates with must be on the site before erpnext_mz's after_install
 # runs (payroll custom fields, IRPS ruleset) — they ride on new-site, ahead of it.
 INSTALL_BEFORE_MZ = ("hrms",)
@@ -100,7 +101,7 @@ def plan_tier(plan=None) -> str:
 def apps_for_segment(segment=None, plan=None, domain=None) -> list:
 	"""BASE_APPS + the segment's Aplicações + the domain profile's apps, filtered to what the
 	bench has and to what the plan allows (PLAN_GATED_APPS), in install order: INSTALL_BEFORE_MZ,
-	erpnext, erpnext_mz, then the extras as the segment lists them, then the domain's.
+	erpnext, erpnext_mz, mz_connect, then the extras as the segment lists them, then the domain's.
 	No segment (or an unknown one) → base only. Unknown app names are dropped here, quietly:
 	provisioning logs what it actually installs."""
 	wanted = list(BASE_APPS)
@@ -747,20 +748,17 @@ def _step_setup_smtp(prov) -> None:
 
 
 def _step_link_patrao(prov) -> None:
-	"""Liga a instância à app Patrão (chave partilhada, telemóvel do dono e
-	diretório). Não deixa falhar o provisionamento: a empresa funciona na web
-	sem isto, e ai_saas.saas.patrao.link_tenant repara depois."""
-	from ai_saas.saas.patrao import link_tenant
+	"""Lê a lista de utilizadores do site, para o dono entrar logo na app Patrão. Não deixa
+	falhar o provisionamento: a empresa funciona na web sem isto, e a leitura diária repete-a. A
+	ligação em si já existe: é a chave que o mz_connect cria ao instalar-se. O telemóvel do registo
+	não vai para o utilizador: no registo pela web ninguém o confirmou."""
+	from ai_saas.saas.patrao import read_directory
 
 	try:
-		count = link_tenant(prov.name)
-		# A chave fica cifrada (__Auth), mas este `prov` ainda tem o campo vazio: o próximo
-		# prov.save() apagava-a (o Frappe remove a senha de um campo Password vazio). Com o
-		# marcador, as gravações seguintes deixam-na como está.
-		prov.app_secret = "*" * 10
-		_append_log(prov, f"Ligado à app Patrão ({count} utilizador(es) com telemóvel).")
+		count = read_directory(prov.site_name)
+		_append_log(prov, f"Ligado à app Patrão ({count} utilizador(es)).")
 	except Exception as exc:
-		_append_log(prov, f"Ligação à app Patrão falhou (repara-se com link_tenant): {exc}")
+		_append_log(prov, f"Ligação à app Patrão falhou: {exc}")
 		frappe.log_error(title=f"Patrão: ligação de {prov.site_name} falhou", message=frappe.get_traceback())
 
 

@@ -4,7 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "links": [],
- "modified": "2026-12-18 00:00:00",
+ "modified": "2026-12-23 14:00:00",
  "modified_by": "Administrator",
  "module": "AI SaaS",
  "name": "MZ App Login",
@@ -13,8 +13,7 @@
   "phone",
   "email",
   "site",
-  "user",
-  "full_name",
+  "company",
   "synced_on"
  ],
  "fields": [
@@ -45,16 +44,11 @@
    "in_standard_filter": 1
   },
   {
-   "fieldname": "user",
+   "fieldname": "company",
    "fieldtype": "Data",
-   "label": "Utilizador na instância",
-   "reqd": 1,
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "full_name",
-   "fieldtype": "Data",
-   "label": "Nome"
+   "label": "Empresa",
+   "in_list_view": 1,
+   "description": "A empresa predefinida do site, para a app mostrar."
   },
   {
    "fieldname": "synced_on",
@@ -79,6 +73,6 @@
  "states": [],
  "autoname": "hash",
  "naming_rule": "Random",
- "title_field": "full_name",
- "description": "Diretório da app Patrão: em que instância está cada telemóvel. A fonte é cada instância (User.mobile_no), que envia a lista sempre que muda (erpnext_mz.patrao.directory)."
+ "title_field": "company",
+ "description": "Diretório da app Patrão: em que instância está cada telemóvel e cada email. A fonte é cada instância, que envia a lista sempre que muda (mz_connect.directory). Quem são as pessoas, só ela sabe."
 }
