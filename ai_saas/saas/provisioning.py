@@ -506,6 +506,39 @@ def _step_seed_company_profile(prov) -> None:
 	_append_log(prov, f"Perfil pré-preenchido: {', '.join(data.keys())}")
 
 
+def _step_apply_company_profile(prov) -> None:
+	"""Put the seeded profile on the company (NUIT, letter head, address, terms, payment methods),
+	with the same steps as the web wizard, which whoever signs up in the Patrão app never opens.
+	The wizard is not marked as done: on the web it still asks for the logo and the bank details.
+	A failure is logged and reported to ops, and the customer still gets the account."""
+	_append_log(prov, "A aplicar o perfil à empresa")
+	try:
+		raw = run_cmd_capture(
+			[get_bench_cmd(), "--site", prov.site_name, "execute", "erpnext_mz.setup.onboarding.apply_signup_profile"],
+			step="apply-company-profile",
+			prov=prov,
+			timeout=WIZARD_TIMEOUT,
+		)
+		# The steps print as they go; bench execute prints the result last.
+		failed = json.loads(raw.strip().splitlines()[-1]).get("failed") or []
+	except (ProvisioningError, ValueError, IndexError, AttributeError) as exc:
+		failed = [str(exc)[:300] or "sem resposta"]
+	if not failed:
+		_append_log(prov, "Perfil aplicado à empresa.")
+		return
+	_append_log(prov, f"AVISO: perfil da empresa incompleto — {'; '.join(failed)}")
+	notify_ops(
+		f"Configuração incompleta em {prov.site_name}",
+		f"<p>O site <strong>{prov.site_name}</strong> foi criado, mas falhou na configuração da empresa: "
+		f"<strong>{frappe.utils.escape_html('; '.join(failed))}</strong>.</p>"
+		f"<p>Ver o Error Log do site e repetir: <code>bench --site {prov.site_name} execute "
+		f"erpnext_mz.setup.onboarding.apply_signup_profile</code>. "
+		f"Registo: MZ Tenant Provisioning / {prov.name}</p>",
+		reference_doctype="MZ Tenant Provisioning",
+		reference_name=prov.name,
+	)
+
+
 def _structured_address(addr, contract_name) -> dict:
 	"""Address parts for the tenant profile: the Address record's own fields, with the
 	gaps filled by parsing whatever one-line text exists (Address.address_line1, else
@@ -1147,6 +1180,7 @@ PROVISIONING_STEPS = (
 	_step_run_setup_wizard,
 	_step_apply_system_settings,
 	_step_seed_company_profile,
+	_step_apply_company_profile,
 	_step_apply_scheduler_policy,
 	_step_setup_smtp,
 	_step_link_patrao,
