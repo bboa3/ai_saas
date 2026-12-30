@@ -17,7 +17,7 @@ from frappe.utils import add_to_date, now_datetime
 
 from ai_saas.api import connect
 from ai_saas.api import patrao as api
-from ai_saas.saas import patrao, whatsapp_code
+from ai_saas.saas import notices, patrao, whatsapp_code
 from mz_connect import codes
 from mz_connect.gateway import challenge_of, open_entry
 from mz_connect.line import SigningError, sign, verify
@@ -347,6 +347,78 @@ class TestSendCode(CodesCase):
 		self.assertTrue(patrao.number_of_site(SITE, PHONE))
 		self.assertFalse(patrao.number_of_site("outro.mz", PHONE))
 		self.assertFalse(patrao.number_of_site(SITE, ""))
+
+
+class TestNotices(CodesCase):
+	"""Avisos por WhatsApp de um site (hoje, o Hub da Cúrati): só modelos aprovados, só sites autorizados."""
+
+	ACCOUNT: ClassVar[dict] = {**TestWhatsAppCode.ACCOUNT, "name": None}
+	VALUES: ClassVar[list] = ["Sem motorista", "Pedido\n  X"]
+
+	def _ask(self, endpoint, sites=(SITE,), message_id="wamid.teste", **payload):
+		signed = _signed(endpoint, **payload)
+		a, b = _linked()
+		self.answer = None
+		with (
+			a,
+			b,
+			patch.dict(frappe.local.conf, {"mz_notice_sites": list(sites)}),
+			patch.object(notices, "_account", return_value=self.ACCOUNT),
+			patch.object(notices, "post_to_meta", return_value=message_id) as post,
+			patch.object(frappe.db, "commit"),
+		):
+			try:
+				self.answer = endpoint(SITE, signed)
+				self.error = None
+			except (frappe.ValidationError, frappe.PermissionError, frappe.RateLimitExceededError) as exc:
+				self.error = getattr(exc, "error_code", None) or str(exc)
+		return post
+
+	def _send(self, **extra):
+		payload = {"notice": "curati_alerta", "phone": PHONE, "values": self.VALUES, **extra}
+		return self._ask(connect.send_notice, **payload)
+
+	def test_a_notice_is_sent_and_recorded_once(self):
+		post = self._send()
+		self.assertEqual(self.answer, {"id": "wamid.teste"})
+		body = post.call_args.args[1]
+		self.assertEqual((body["to"], body["template"]["name"]), (PHONE, "curati_alerta"))
+		values = [p["text"] for p in body["template"]["components"][0]["parameters"]]
+		self.assertEqual(values, ["Sem motorista", "Pedido X"])
+		self.assertEqual(frappe.db.count("WhatsApp Message", {"message_id": "wamid.teste"}), 1)
+
+	def test_a_site_not_listed_is_refused(self):
+		self._send(sites=()).assert_not_called()
+		self.assertEqual(self.error, "notices_not_allowed")
+
+	def test_only_the_approved_templates_with_their_values(self):
+		for bad in ({"notice": "outro"}, {"values": ["um"]}, {"values": "ab"}, {"phone": "258211230000"}):
+			self._send(**bad).assert_not_called()
+			self.assertTrue(self.error, bad)
+
+	def test_a_refusal_by_meta_leaves_no_record(self):
+		self._send(message_id=None)
+		self.assertEqual(self.answer, {"id": None})
+		self.assertFalse(
+			frappe.db.exists("WhatsApp Message", {"label": SITE, "message_id": ["is", "not set"]})
+		)
+
+	def test_the_limit_is_not_the_one_of_the_codes(self):
+		with (
+			patch.object(notices, "SITE_LIMIT_PER_DAY", 1),
+			patch.object(patrao, "allow_message") as codes_limit,
+		):
+			self._send().assert_called_once()
+			self._send().assert_not_called()
+		self.assertEqual(self.error, "code_rate_limited")
+		codes_limit.assert_not_called()
+
+	def test_a_site_reads_only_its_own_statuses(self):
+		self._send()
+		frappe.db.set_value("WhatsApp Message", {"message_id": "wamid.teste"}, "status", "delivered")
+		self._ask(connect.notice_status, ids=["wamid.teste", "outro"])
+		self.assertEqual(self.answer, {"statuses": {"wamid.teste": "delivered"}})
+		self.assertEqual(notices.statuses("outro.mz", ["wamid.teste"]), {})
 
 
 class TestDeleteAccount(FrappeTestCase):

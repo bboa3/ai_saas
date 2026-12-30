@@ -40,6 +40,7 @@ def _account() -> dict | None:
 	if doc.status != "Active" or not (token and doc.phone_id):
 		return None
 	return {
+		"name": doc.name,
 		"url": (doc.url or GRAPH_URL).rstrip("/"),
 		"version": doc.version or GRAPH_VERSION,
 		"phone_id": doc.phone_id,
@@ -47,48 +48,58 @@ def _account() -> dict | None:
 	}
 
 
-def payload(phone: str, code: str) -> dict:
-	"""O código vai no corpo e no botão "copiar código" (sub_type url, índice 0),
-	como a Meta pede para os modelos de autenticação."""
-	template = _template()
+def template_payload(phone: str, name: str, language: str, components: list) -> dict:
 	return {
 		"messaging_product": "whatsapp",
 		"recipient_type": "individual",
 		"to": phone,
 		"type": "template",
-		"template": {
-			"name": template["name"],
-			"language": {"code": template["language"]},
-			"components": [
-				{"type": "body", "parameters": [{"type": "text", "text": code}]},
-				{
-					"type": "button",
-					"sub_type": "url",
-					"index": "0",
-					"parameters": [{"type": "text", "text": code}],
-				},
-			],
-		},
+		"template": {"name": name, "language": {"code": language}, "components": components},
 	}
+
+
+def payload(phone: str, code: str) -> dict:
+	"""O código vai no corpo e no botão "copiar código" (sub_type url, índice 0),
+	como a Meta pede para os modelos de autenticação."""
+	template = _template()
+	return template_payload(
+		phone,
+		template["name"],
+		template["language"],
+		[
+			{"type": "body", "parameters": [{"type": "text", "text": code}]},
+			{
+				"type": "button",
+				"sub_type": "url",
+				"index": "0",
+				"parameters": [{"type": "text", "text": code}],
+			},
+		],
+	)
+
+
+def post_to_meta(account: dict, body: dict) -> str | None:
+	"""O id da mensagem, se a Meta a aceitou; aceitar ainda não é entregar. Nunca levanta erro."""
+	phone, name = body["to"], body["template"]["name"]
+	try:
+		response = requests.post(
+			f"{account['url']}/{account['version']}/{account['phone_id']}/messages",
+			json=body,
+			headers={"Authorization": f"Bearer {account['token']}"},
+			timeout=TIMEOUT,
+		)
+		messages = response.json().get("messages") if response.ok else None
+		if messages:
+			return messages[0].get("id")
+		frappe.logger("ai_saas.patrao").error(
+			f"WhatsApp recusou {name} para {phone[:6]}…: {response.status_code} {response.text[:300]}"
+		)
+	except (requests.exceptions.RequestException, ValueError) as exc:
+		frappe.logger("ai_saas.patrao").error(f"WhatsApp falhou ({name}) para {phone[:6]}…: {exc}")
+	return None
 
 
 def send_whatsapp_code(phone: str, code: str) -> bool:
 	"""True se a Meta aceitou a mensagem. Nunca levanta erro: quem chama passa ao SMS."""
 	account = _account()
-	if not account:
-		return False
-	try:
-		response = requests.post(
-			f"{account['url']}/{account['version']}/{account['phone_id']}/messages",
-			json=payload(phone, code),
-			headers={"Authorization": f"Bearer {account['token']}"},
-			timeout=TIMEOUT,
-		)
-		if response.ok and (response.json().get("messages") or []):
-			return True
-		frappe.logger("ai_saas.patrao").warning(
-			f"WhatsApp recusou o código para {phone[:6]}…: {response.status_code} {response.text[:300]}"
-		)
-	except (requests.exceptions.RequestException, ValueError) as exc:
-		frappe.logger("ai_saas.patrao").warning(f"WhatsApp falhou para {phone[:6]}…: {exc}")
-	return False
+	return bool(account and post_to_meta(account, payload(phone, code)))

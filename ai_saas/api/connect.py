@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 
 from ai_saas.api.signup import _limit
-from ai_saas.saas import patrao
+from ai_saas.saas import notices, patrao
 from mz_connect import codes
 from mz_connect.errors import throw_coded
 from mz_connect.line import SigningError, consume_once, verify
@@ -110,6 +110,31 @@ def send_code(site: str, signed: str):
 	channel = patrao.send_code(phone, code, purpose, sms_only=bool(payload.get("sms")))
 	frappe.db.commit()
 	return {"sent": True, "channel": channel}
+
+
+def _signed_for_notices(site: str, signed: str, method: str) -> dict:
+	payload = _signed(site, signed, method)
+	if not notices.allowed(site):
+		throw_coded("notices_not_allowed", _("Este site não envia avisos."), exc=frappe.PermissionError)
+	return payload
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def send_notice(site: str, signed: str):
+	"""Um aviso por WhatsApp, de um modelo aprovado (ai_saas.saas.notices). O site trata do SMS."""
+	payload = _signed_for_notices(site, signed, "send_notice")
+	message_id = notices.send(
+		site, payload.get("notice"), normalize_phone(payload.get("phone")), payload.get("values")
+	)
+	frappe.db.commit()
+	return {"id": message_id}
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+def notice_status(site: str, signed: str):
+	"""O que a Meta já disse de cada aviso deste site."""
+	payload = _signed_for_notices(site, signed, "notice_status")
+	return {"statuses": notices.statuses(site, payload.get("ids") or [])}
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
