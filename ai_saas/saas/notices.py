@@ -1,5 +1,5 @@
 # Copyright (c) 2026, MozEconomia, SA
-"""Avisos por WhatsApp que um site pede à MozEconomia (hoje, o Hub da Cúrati).
+"""Avisos por WhatsApp: os que um site pede à MozEconomia (hoje, o Hub da Cúrati) e os da própria equipa.
 
 O número e o token são os do suporte (ai_saas.saas.whatsapp_code) e não saem deste site. Um site não
 manda texto livre em nome da MozEconomia: só estes modelos, aprovados na Meta, e só se estiver em
@@ -14,13 +14,17 @@ import re
 import frappe
 from frappe import _
 
+from ai_saas.saas.lifecycle_mail import HELP_WHATSAPP
 from ai_saas.saas.whatsapp_code import _account, post_to_meta, template_payload
 from mz_connect import codes
-from mz_connect.phone import is_mz_mobile
+from mz_connect.phone import is_mz_mobile, normalize_phone
 
 LANGUAGE = "pt_PT"
 # Modelo na Meta: quantos valores leva.
 NOTICES = {"curati_novo_pedido": 3, "curati_alerta": 2}
+# Um pedido de serviços na app Patrão: serviço, empresa e contacto. Fora de NOTICES, para nenhum site o pedir.
+TEAM_REQUEST = "patrao_pedido_servico"
+TEAM_LABEL = "equipa"
 VALUE_LENGTH = 300
 # À parte dos códigos de entrada: um site com muitos avisos não os pode travar.
 SITE_LIMIT_PER_DAY = 500
@@ -42,6 +46,15 @@ def send(site: str, notice: str, phone: str, values: list) -> str | None:
 	if not is_mz_mobile(phone):
 		frappe.throw(_("Número inválido."))
 	codes.limit(f"avisos:{site}", SITE_LIMIT_PER_DAY, codes.DAY)
+	return _deliver(site, notice, phone, values)
+
+
+def tell_team(service: str, company: str, contact: str) -> str | None:
+	"""Avisa a equipa de um pedido de serviços, no WhatsApp da MozEconomia. Corre em segundo plano."""
+	return _deliver(TEAM_LABEL, TEAM_REQUEST, normalize_phone(HELP_WHATSAPP), [service, company, contact])
+
+
+def _deliver(label: str, notice: str, phone: str, values: list) -> str | None:
 	account = _account()
 	if not account:
 		return None
@@ -50,17 +63,17 @@ def send(site: str, notice: str, phone: str, values: list) -> str | None:
 	body = template_payload(phone, notice, LANGUAGE, [{"type": "body", "parameters": parameters}])
 	message_id = post_to_meta(account, body)
 	if message_id:
-		_record(site, account["name"], notice, phone, values, message_id)
+		_record(label, account["name"], notice, phone, values, message_id)
 	return message_id
 
 
-def _record(site: str, account: str, notice: str, phone: str, values: list, message_id: str) -> None:
+def _record(label: str, account: str, notice: str, phone: str, values: list, message_id: str) -> None:
 	"""Com `message_id`, a frappe_whatsapp guarda a mensagem sem a enviar outra vez."""
 	try:
 		frappe.get_doc(
 			{
 				"doctype": "WhatsApp Message",
-				"label": site,
+				"label": label,
 				"type": "Outgoing",
 				"message_type": "Template",
 				"content_type": "text",

@@ -573,12 +573,21 @@ def default_plan() -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Contratar contabilista (regras de negócio › "Contratar contabilista", tarefa 9): o pedido
+# Contabilidade e gestão (regras de negócio › "Contabilidade e gestão", tarefa 9): o pedido
 # da app torna-se uma Oportunidade no CRM da MOZ ECONOMIA, do cliente da conta, e a equipa
-# é avisada por email. Fora das fases "Cloud - …", para nenhum email automático disparar.
+# é avisada por email e WhatsApp. Fora das fases "Cloud - …", para nenhum email automático disparar.
 # ---------------------------------------------------------------------------
 
-ACCOUNTANT_SERVICES = ("Contabilidade", "Fiscalidade", "Folha salarial", "Gestão")
+ACCOUNTANT_SERVICES = (
+	"Contabilidade e Fiscalidade",
+	"BPO Financeiro",
+	"Gestão e Consultoria Empresarial",
+	# Os nomes das apps por atualizar.
+	"Contabilidade",
+	"Fiscalidade",
+	"Folha salarial",
+	"Gestão",
+)
 
 
 def _customer_of(sub) -> str | None:
@@ -608,11 +617,20 @@ def accountant_request(
 	]
 	if message:
 		lines.append(f"Mensagem: {message}")
-	subject = f"Contratar contabilista: {company} ({service})"
+	subject = f"Pedido de serviços: {company} ({service})"
 	body = (
-		"<p>Um cliente pediu serviços de contabilidade na app Patrão. Responda com uma cotação.</p><p>"
+		"<p>Um cliente pediu serviços na app Patrão. Responda com uma cotação.</p><p>"
 		+ "<br>".join(escape_html(line) for line in lines)
 		+ "</p>"
+	)
+	# Só depois de o pedido ficar gravado, e à parte: a Meta em baixo não o trava.
+	frappe.enqueue(
+		"ai_saas.saas.notices.tell_team",
+		queue="short",
+		enqueue_after_commit=True,
+		service=service,
+		company=company,
+		contact=contact,
 	)
 	customer = sub and _customer_of(sub)
 	if not customer:

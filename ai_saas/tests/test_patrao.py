@@ -820,6 +820,50 @@ class TestAccountantRequest(FrappeTestCase):
 					),
 				)
 
+	def test_the_endpoint_takes_the_new_services_and_those_of_older_apps(self):
+		a, b = _linked(self.sub)
+		for service in ("Contabilidade e Fiscalidade", "BPO Financeiro", "Folha salarial"):
+			with (
+				a,
+				b,
+				patch.object(connect, "_limit"),
+				patch.object(frappe.db, "commit"),
+				patch.object(patrao, "accountant_request", return_value="OPP") as request,
+			):
+				connect.accountant_request(
+					SITE,
+					_signed(
+						connect.accountant_request,
+						user="dono@a.mz",
+						service=service,
+						company="Rosa",
+						contact="841230000",
+					),
+				)
+			self.assertEqual(request.call_args.args[3], service)
+
+	def test_the_team_is_told_on_whatsapp_after_the_request_is_saved(self):
+		with patch("ai_saas.saas.alerts.notify_ops"), patch.object(frappe, "enqueue") as enqueue:
+			patrao.accountant_request(SITE, None, "a@b.mz", "BPO Financeiro", "Rosa", "841230000")
+		self.assertEqual(enqueue.call_args.args[0], "ai_saas.saas.notices.tell_team")
+		self.assertTrue(enqueue.call_args.kwargs["enqueue_after_commit"])
+
+	def test_the_team_notice_has_its_own_number_and_template(self):
+		with (
+			patch.object(notices, "_account", return_value={"name": "Suporte"}),
+			patch.object(notices, "post_to_meta", return_value=None) as post,
+		):
+			# A Meta recusou (por exemplo, o modelo por aprovar): não levanta erro nem fica registo.
+			self.assertIsNone(notices.tell_team("BPO Financeiro", "Rosa, Lda", "841230000"))
+		body = post.call_args.args[1]
+		self.assertEqual((body["to"], body["template"]["name"]), ("258874444645", "patrao_pedido_servico"))
+		values = [p["text"] for p in body["template"]["components"][0]["parameters"]]
+		self.assertEqual(values, ["BPO Financeiro", "Rosa, Lda", "841230000"])
+
+	def test_no_site_can_ask_for_the_team_notice(self):
+		with self.assertRaises(frappe.ValidationError):
+			notices.send(SITE, notices.TEAM_REQUEST, "258841230000", ["a", "b", "c"])
+
 	def test_a_site_without_a_subscription_alerts_the_team_and_leaves_the_crm_alone(self):
 		before = frappe.db.count("Opportunity")
 		with patch("ai_saas.saas.alerts.notify_ops") as notify:
