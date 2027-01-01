@@ -283,7 +283,7 @@ GENERIC_REFUSAL = (
 	"Não foi possível concluir o registo com estes dados. "
 	"Verifique se o NUIT está correcto e se a sua empresa já não tem conta com outro email — "
 	"nesse caso, entre com o email desse registo. "
-	"Precisa de ajuda? cloud@mozeconomia.co.mz · WhatsApp +258 87 4444 645"
+	"Precisa de ajuda? cloud@mozeconomia.co.mz · WhatsApp +258 84 216 7117"
 )
 
 
@@ -397,7 +397,7 @@ def _send_already_registered_email(doc):
 				"cada empresa tem a sua conta, pelo NUIT.</p>"
 				'<p style="font-size:13px;color:#5a6270">Responda a este email ou fale connosco: '
 				'<a href="mailto:cloud@mozeconomia.co.mz" style="color:#008000;font-weight:bold">cloud@mozeconomia.co.mz</a>'
-				" · WhatsApp +258 87 4444 645</p>"
+				" · WhatsApp +258 84 216 7117</p>"
 				+ mz_signature() + "</div>"
 			),
 			delayed=False,

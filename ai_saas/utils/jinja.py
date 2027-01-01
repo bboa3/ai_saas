@@ -16,18 +16,42 @@ from ai_saas.saas.activation import plan_users as mz_plan_users
 from ai_saas.saas.content import guide_url as mz_guide_url
 from ai_saas.saas.content import unsubscribe_url as mz_unsubscribe_url
 from ai_saas.saas.crm import find_contract as mz_find_contract
+from ai_saas.saas.fixed_lines import activation_ask as mz_activation_ask
+from ai_saas.saas.fixed_lines import activation_promise as mz_activation_promise
+from ai_saas.saas.fixed_lines import activation_requested as mz_activation_requested
+from ai_saas.saas.fixed_lines import activation_url as mz_activation_url
+from ai_saas.saas.fixed_lines import annual_offer as mz_annual_offer
+from ai_saas.saas.fixed_lines import como_pagar as mz_como_pagar
+from ai_saas.saas.fixed_lines import install_mode as mz_install_mode
+from ai_saas.saas.fixed_lines import modo as mz_modo
+from ai_saas.saas.fixed_lines import patrao_ask as mz_patrao_ask
+from ai_saas.saas.fixed_lines import sms_date as mz_sms_date
+from ai_saas.saas.fixed_lines import support_line as mz_support_line
+from ai_saas.saas.fixed_lines import usage as mz_usage
 
 __all__ = [
 	"get_activation_url",
 	"get_reactivation_url",
+	"mz_activation_ask",
+	"mz_activation_promise",
+	"mz_activation_requested",
+	"mz_activation_url",
+	"mz_annual_offer",
+	"mz_como_pagar",
 	"mz_find_contract",
 	"mz_first_name",
 	"mz_greeting",
 	"mz_guide_url",
+	"mz_install_mode",
+	"mz_modo",
+	"mz_patrao_ask",
 	"mz_plan_summary",
 	"mz_plan_users",
 	"mz_signature",
+	"mz_sms_date",
+	"mz_support_line",
 	"mz_unsubscribe_url",
+	"mz_usage",
 ]
 
 TEAM = "Equipa MozEconomia Cloud"

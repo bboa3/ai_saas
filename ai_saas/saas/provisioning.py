@@ -808,6 +808,10 @@ def _step_notify_customer(prov) -> None:
 	reset_link = _generate_password_reset_link(prov)
 	_send_welcome_email(prov, reset_link)
 	_append_log(prov, f"Email de boas-vindas enviado para {prov.contact_email}.")
+	# T0w: "a conta está pronta, guarde este número" from 84 (silent until Meta approves it).
+	from ai_saas.saas.whatsapp import send_for_contract
+
+	send_for_contract("account_ready", prov.contract)
 
 
 # ---------------------------------------------------------------------------
@@ -976,6 +980,7 @@ def _handle_failure(prov, error_message: str) -> None:
 def _welcome_email_context(prov, reset_link: str) -> dict:
 	"""Context the delivery Email Template renders with (C2)."""
 	from ai_saas.saas.activation import get_activation_url, plan_summary
+	from ai_saas.saas.fixed_lines import from_patrao
 	from ai_saas.utils.jinja import mz_first_name, mz_greeting, mz_signature
 
 	contract = frappe.db.get_value(
@@ -997,6 +1002,8 @@ def _welcome_email_context(prov, reset_link: str) -> dict:
 		"plan_summary": plan_summary(prov.contract),
 		"activation_url": get_activation_url(prov.contract),
 		"booking_url": get_booking_url(),
+		"contract": prov.contract,
+		"from_patrao": from_patrao(prov.contract),
 	}
 
 

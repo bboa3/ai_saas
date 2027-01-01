@@ -24,6 +24,26 @@ TAX_REGIME_NORMAL = "Normal do IVA"
 TAX_REGIME_ISPC = "ISPC"
 TAX_REGIMES = (TAX_REGIME_NORMAL, TAX_REGIME_ISPC)
 
+# The two MozEconomia WhatsApp numbers (docs/communication-copy-2027.md §2). A reply lands on
+# the number that sent the message, so each owns one kind of conversation: 84 = Comercial &
+# Suporte (trial, activation, help), 87 = Pagamentos (invoices, arrears, annual upsell).
+SALES_WHATSAPP = "+258 84 216 7117"
+PAYMENTS_WHATSAPP = "+258 87 444 4645"
+HELP_EMAIL = "cloud@mozeconomia.co.mz"
+# Payment details we actually take (COMO_PAGAR). M-Pesa is added only when a number exists.
+BANK_NAME = "ABSA Moçambique"
+BANK_ACCOUNT = "0015102004707"
+BANK_NIB = "000200151510200470737"
+PATRAO_PLAY_URL = "https://play.google.com/store/apps/details?id=co.mz.mozeconomia.patrao"
+
+
+def whatsapp_url(number: str, text: str = "") -> str:
+	"""wa.me link to one of our numbers, with the message prefilled."""
+	from urllib.parse import quote
+
+	digits = "".join(ch for ch in number if ch.isdigit())
+	return f"https://wa.me/{digits}" + (f"?text={quote(text)}" if text else "")
+
 
 def get_settings():
 	"""MZ SaaS Settings with fail-safe defaults.
@@ -52,6 +72,8 @@ def get_settings():
 			"fiscal_alert_lead_days",
 			"auxiliary_max_without_signal",
 			"meta_pixel_id",
+			"patrao_play_url",
+			"patrao_appstore_url",
 		)
 	)
 	return frappe._dict(
@@ -82,4 +104,6 @@ def get_settings():
 		fiscal_alert_lead_days=cint(raw.fiscal_alert_lead_days) or 3,
 		auxiliary_max_without_signal=cint(raw.auxiliary_max_without_signal) or 3,
 		meta_pixel_id=(raw.meta_pixel_id or "").strip(),
+		patrao_play_url=(raw.patrao_play_url or PATRAO_PLAY_URL).strip(),
+		patrao_appstore_url=(raw.patrao_appstore_url or "").strip(),
 	)

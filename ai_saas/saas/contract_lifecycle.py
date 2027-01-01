@@ -269,11 +269,15 @@ def _setup_subscription(doc):
 
 
 def compute_billing_start(doc):
-	"""E2: billing starts on the later of the contract start date and the signature
-	date — signing early never costs money, signing late starts today."""
+	"""Billing starts on the activation day (decision 2026-12-31, docs/trial-manual-activation.md):
+	the team activates at the installation, and the visit closes with the first invoice of
+	the plan. Remaining trial days are not carried over — the installation and training are
+	what the customer gets. A contract signed with a future start date (sold directly, dated
+	ahead) still starts on that date."""
 	today = getdate(nowdate())
-	start = getdate(doc.start_date) if doc.start_date else today
-	return max(start, today)
+	if doc.get("mz_direct") and doc.start_date and getdate(doc.start_date) > today:
+		return getdate(doc.start_date)
+	return today
 
 
 def _ensure_customer_primary_contact(doc):

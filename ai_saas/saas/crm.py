@@ -24,6 +24,8 @@ STAGE_ACCOUNT_CREATED = "Cloud - Account Created"
 STAGE_TRIAL_ENGAGED = "Cloud - Trial Engaged"
 STAGE_TRIAL_AT_RISK = "Cloud - Trial At Risk"
 STAGE_TRIAL_EXPIRED = "Cloud - Trial Expired"
+# The lead asked us to activate (WhatsApp, email reply, Patrão): the team takes it from here.
+STAGE_ACTIVATION_REQUESTED = "Cloud - Activation Requested"
 STAGE_ACTIVATED = "Cloud - Activated"
 STAGE_SUSPENDED = "Cloud - Suspended"
 STAGE_CLOSED = "Cloud - Closed"
@@ -40,6 +42,7 @@ STAGES = (
 	STAGE_TRIAL_ENGAGED,
 	STAGE_TRIAL_AT_RISK,
 	STAGE_TRIAL_EXPIRED,
+	STAGE_ACTIVATION_REQUESTED,
 	STAGE_ACTIVATED,
 	STAGE_SUSPENDED,
 	STAGE_CLOSED,

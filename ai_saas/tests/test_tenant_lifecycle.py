@@ -415,7 +415,7 @@ class TestLifecycleMail(TestTenantLifecycle):
 		self.assertEqual(mail["recipients"], ["cliente@example.com"])
 		self.assertIn(TEST_CUSTOMER, mail["subject"])
 		self.assertIn("período experimental terminou", mail["message"])
-		self.assertIn("/activar?contract=" + doc.name, mail["message"])
+		self.assertIn("wa.me/258842167117?text=", mail["message"])   # the ask goes to the sales WhatsApp
 		self.assertNotIn("falta de pagamento", mail["message"])
 		self.assertIn(prov.site_name, mail["message"])
 		self.assertNotIn("{{", mail["message"])

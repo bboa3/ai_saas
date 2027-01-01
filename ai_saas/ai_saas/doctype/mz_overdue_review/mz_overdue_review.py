@@ -21,10 +21,16 @@ class MZOverdueReview(Document):
 		before = self.get_doc_before_save()
 		if before and before.review_status == self.review_status:
 			return  # not a state transition — notes edit, assignment, etc.
-		if self.review_status not in ("Suspend", "Reactivate", "Deactivate"):
+		if self.review_status not in ("Activate", "Suspend", "Reactivate", "Deactivate"):
 			return
 		if not self.contract:
 			frappe.throw("Esta acção precisa de um contrato ligado ao registo de revisão.")
+
+		if self.review_status == "Activate":
+			from ai_saas.saas.activation import sign_contract
+
+			sign_contract(self.contract, by_user=frappe.session.user)
+			return
 
 		from ai_saas.saas.tenant_lifecycle import reactivate, suspend
 

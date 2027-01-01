@@ -31,7 +31,10 @@
   "fiscal_alert_lead_days",
   "column_break_content",
   "auxiliary_max_without_signal",
-  "meta_pixel_id"
+  "meta_pixel_id",
+  "section_patrao",
+  "patrao_play_url",
+  "patrao_appstore_url"
  ],
  "fields": [
   {
@@ -195,10 +198,30 @@
    "fieldtype": "Data",
    "label": "Meta Pixel ID (página /alerta-fiscal)",
    "description": "Vazio: sem pixel."
+  },
+  {
+   "fieldname": "section_patrao",
+   "fieldtype": "Section Break",
+   "label": "Comunicação"
+  },
+  {
+   "fieldname": "patrao_play_url",
+   "fieldtype": "Data",
+   "label": "Patrão — Google Play",
+   "options": "URL",
+   "default": "https://play.google.com/store/apps/details?id=co.mz.mozeconomia.patrao",
+   "description": "Botão das mensagens do Patrão (T1p)."
+  },
+  {
+   "fieldname": "patrao_appstore_url",
+   "fieldtype": "Data",
+   "label": "Patrão — App Store",
+   "options": "URL",
+   "description": "Vazio: o botão da App Store não aparece."
   }
  ],
  "links": [],
- "modified": "2026-09-06 12:00:00",
+ "modified": "2026-12-31 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "AI SaaS",
  "name": "MZ SaaS Settings",

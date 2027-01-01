@@ -8,7 +8,7 @@ Never raises: a lifecycle act that succeeded must not be undone by a mail proble
 import frappe
 from frappe.utils import fmt_money, formatdate
 
-from ai_saas.saas.settings import get_settings
+from ai_saas.saas.settings import HELP_EMAIL, PAYMENTS_WHATSAPP, SALES_WHATSAPP, get_settings
 
 TEMPLATES = {
 	"suspended": "MozEconomia Cloud - Conta Suspensa",
@@ -17,8 +17,8 @@ TEMPLATES = {
 	"activated": "MozEconomia Cloud - Conta Activada",
 }
 
-HELP_EMAIL = "cloud@mozeconomia.co.mz"
-HELP_WHATSAPP = "+258 87 4444 645"
+# Kept for callers that import it (saas/notices.py): the payments number.
+HELP_WHATSAPP = PAYMENTS_WHATSAPP
 
 
 def send_lifecycle_email(kind: str, contract_name: str, **extra) -> bool:
@@ -68,6 +68,7 @@ def build_context(contract_name: str, **extra) -> dict:
 	is_trial = not contract.is_signed
 
 	context = {
+		"contract": contract_name,
 		"customer_name": customer.customer_name or contract.party_name,
 		"first_name": mz_first_name(contract.mz_contact_name),
 		"greeting": mz_greeting(contract.mz_contact_name),
@@ -88,6 +89,8 @@ def build_context(contract_name: str, **extra) -> dict:
 		"suspended_on": formatdate(prov.suspended_on) if prov.suspended_on else "",
 		"help_email": HELP_EMAIL,
 		"help_whatsapp": HELP_WHATSAPP,
+		"sales_whatsapp": SALES_WHATSAPP,
+		"payments_whatsapp": PAYMENTS_WHATSAPP,
 		# act-specific, with safe blanks
 		"cause": "manual",
 		"invoice": "",
@@ -95,6 +98,17 @@ def build_context(contract_name: str, **extra) -> dict:
 		"due_date": "",
 		"new_trial_end": "",
 	}
+	# The first invoice of the plan, issued at activation ("Conta Activada" shows how to pay it).
+	context["first_invoice"] = (
+		frappe.db.get_value(
+			"Sales Invoice",
+			{"customer": contract.party_name, "docstatus": 1, "is_return": 0, "subscription": ("is", "set")},
+			"name", order_by="creation desc",
+		)
+		if contract.is_signed
+		else ""
+	) or ""
+	context["next_invoice"] = _next_invoice_date(contract_name)
 	if extra.get("invoice"):
 		inv = frappe.db.get_value(
 			"Sales Invoice", extra["invoice"], ["outstanding_amount", "currency", "due_date"], as_dict=True
@@ -106,3 +120,17 @@ def build_context(contract_name: str, **extra) -> dict:
 		context["new_trial_end"] = formatdate(extra["new_trial_end"])
 	context.update({k: v for k, v in extra.items() if k not in ("new_trial_end",)})
 	return context
+
+
+def _next_invoice_date(contract_name) -> str:
+	"""The day after the period the last invoice covers. The Subscription itself already
+	points at the next period once an invoice is issued, so it cannot answer this."""
+	sub = frappe.db.get_value("Contract", contract_name, "mz_linked_subscription")
+	if not sub:
+		return ""
+	to_date = frappe.db.get_value(
+		"Sales Invoice", {"subscription": sub, "docstatus": 1, "is_return": 0}, "to_date", order_by="to_date desc"
+	)
+	if not to_date:
+		to_date = frappe.db.get_value("Subscription", sub, "current_invoice_end")
+	return formatdate(frappe.utils.add_days(to_date, 1)) if to_date else ""

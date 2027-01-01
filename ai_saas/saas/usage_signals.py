@@ -236,6 +236,8 @@ def evaluate_signals(contract, snapshot):
 	opportunity = crm.find_opportunity(contract.name)
 	if not opportunity or not signal:
 		return signal  # legacy contract without an Opportunity, or nothing to say today
+	if frappe.db.get_value("Opportunity", opportunity, "sales_stage") == crm.STAGE_ACTIVATION_REQUESTED:
+		return signal  # they already asked to activate: the team has it, the probe stays quiet
 
 	if signal == "Engaged":
 		if crm.report(opportunity, STAGE_ENGAGED):
@@ -247,6 +249,9 @@ def evaluate_signals(contract, snapshot):
 			)
 	elif signal == "Cooling":
 		if crm.report(opportunity, STAGE_AT_RISK):
+			from ai_saas.saas.whatsapp import send
+
+			send("at_risk", contract)  # TCw: "O que o impediu de continuar?"
 			crm.create_sales_todo(
 				opportunity,
 				f"{contract.party_name} esteve activo e parou: sem login há {SILENT_DAYS}+ dias "
@@ -256,6 +261,9 @@ def evaluate_signals(contract, snapshot):
 			)
 	elif signal == "Cold":
 		if crm.report(opportunity, STAGE_AT_RISK):
+			from ai_saas.saas.whatsapp import send
+
+			send("at_risk", contract)
 			crm.create_sales_todo(
 				opportunity,
 				f"{contract.party_name} está a meio do trial (termina em {contract.start_date}) "

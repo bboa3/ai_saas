@@ -16,6 +16,8 @@ before_tests = "ai_saas.tests.helpers.before_tests"
 override_doctype_class = {
 	# An empty rendered body means "do not send" — see overrides/notification.py.
 	"Notification": "ai_saas.overrides.notification.SilentWhenEmptyNotification",
+	# 258-format numbers and the template values (first name, amount, dates) — see the module.
+	"WhatsApp Notification": "ai_saas.overrides.whatsapp_notification.MZWhatsAppNotification",
 }
 
 doc_events = {
@@ -34,6 +36,11 @@ doc_events = {
 	"Sales Invoice": {
 		"before_submit": "ai_saas.sales_invoice.set_contact_mobile",
 	},
+	# Incoming WhatsApp (frappe_whatsapp webhook): link to the lead, activation requests,
+	# opt-out, lost reasons, ToDos — saas/whatsapp.py.
+	"WhatsApp Message": {
+		"after_insert": "ai_saas.saas.whatsapp.on_incoming",
+	},
 }
 
 
@@ -45,6 +52,8 @@ scheduler_events = {
 		"ai_saas.multipay.tasks.expire_pending_payments",
 		# Content layer 1 — the fiscal-deadline alert (window-based, skip-tolerant).
 		"ai_saas.saas.fiscal_alerts.send_due_alerts",
+		# WhatsApp moments on an Opportunity stage or a Subscription date (expired D+1/D+7, renewal).
+		"ai_saas.saas.whatsapp.send_daily",
 	],
 	# App Patrão: relê os utilizadores de cada site. Um comando por site, por isso na fila longa.
 	"daily_long": ["ai_saas.saas.patrao.reconcile_directories"],
@@ -66,7 +75,7 @@ web_include_js = ["/assets/ai_saas/js/guide_open.js"]
 
 fixtures = [
 	{"dt": "Custom Field", "filters": [["dt", "in", ["Contract", "Lead", "Opportunity", "Subscription Plan", "Web Page"]], ["module", "=", "AI SaaS"]]},
-	{"dt": "Property Setter", "filters": [["name", "in", ["Contract-start_date-reqd"]]]},
+	{"dt": "Property Setter", "filters": [["name", "in", ["Contract-start_date-reqd", "WhatsApp Account-token-length"]]]},
 	{"dt": "Notification", "filters": [["name", "like", "AI SaaS%"]]},
 	{"dt": "Web Form", "filters": [["name", "in", ["cloud-feedback"]]]},
 	{"dt": "Segment Intelligence Map"},

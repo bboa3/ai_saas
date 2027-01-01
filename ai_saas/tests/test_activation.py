@@ -1,6 +1,7 @@
-"""Tests for E1 (activation = signing through the save path), E2 (billing start)
-and E3 (mz_billing_start stamping). Subscription creation is real for the E2
-stamping test (no invoice: billing start is in the future); provisioning is patched."""
+"""Manual activation (docs/trial-manual-activation.md): the customer asks
+(request_activation), the team activates on the MZ Overdue Review (status Activate →
+sign_contract, through the Contract save path), billing starts on the activation day.
+Subscription creation is real where it matters; provisioning is patched."""
 
 from unittest.mock import patch
 
@@ -13,7 +14,6 @@ from ai_saas.tests.helpers import FunnelTestCase
 
 TEST_CUSTOMER = "_Test Cliente AI SaaS E"
 TEST_PLAN = "Premium Mensal - MozEconomia Cloud"
-OTHER_PLAN = "Premium Anual - MozEconomia Cloud"
 TEST_SLUG = "e1-teste"
 
 
@@ -31,6 +31,11 @@ class TestActivation(FunnelTestCase):
 		for a in frappe.get_all("Dynamic Link", {"link_doctype": "Customer", "link_name": TEST_CUSTOMER, "parenttype": "Address"}, pluck="parent"):
 			frappe.delete_doc("Address", a, force=True, ignore_missing=True, ignore_permissions=True)
 		super().tearDown()
+
+	def _billing_address(self):
+		frappe.get_doc({"doctype": "Address", "address_title": TEST_CUSTOMER, "address_type": "Billing",
+		                "address_line1": "Av. 25 de Setembro, 100", "city": "Maputo", "country": "Mozambique",
+		                "links": [{"link_doctype": "Customer", "link_name": TEST_CUSTOMER}]}).insert(ignore_permissions=True)
 
 	def _make_trial(self, start_date, prov_status="Active"):
 		with patch("ai_saas.saas.provisioning.provision_tenant"):
@@ -52,154 +57,115 @@ class TestActivation(FunnelTestCase):
 		return doc
 
 	def test_activation_refuses_contracts_without_a_usable_site(self):
+		self._billing_address()
 		for prov_status in ("Archived", "Failed", "Queued"):
 			doc = self._make_trial(add_days(nowdate(), 14), prov_status=prov_status)
 			with self.assertRaises(frappe.ValidationError):
-				activation._activate(doc.name, activation.get_activation_token(doc.name), accept_terms=1)
+				activation.sign_contract(doc.name)
 			self.assertEqual(frappe.db.get_value("Contract", doc.name, "is_signed"), 0)
 
-	# ---- E2: the rule ------------------------------------------------------------
+	# ---- billing start = the activation day ----------------------------------------
 
-	def test_billing_start_is_the_later_date(self):
+	def test_billing_starts_on_the_activation_day(self):
+		today = getdate(nowdate())
+		for start in (add_days(nowdate(), 10), add_days(nowdate(), -10), nowdate()):
+			self.assertEqual(compute_billing_start(frappe._dict(start_date=start)), today)
+		# A contract sold directly with a future start keeps that date.
 		future = add_days(nowdate(), 10)
-		self.assertEqual(compute_billing_start(frappe._dict(start_date=future)), getdate(future))
-		self.assertEqual(compute_billing_start(frappe._dict(start_date=add_days(nowdate(), -10))), getdate(nowdate()))
-		self.assertEqual(compute_billing_start(frappe._dict(start_date=nowdate())), getdate(nowdate()))
+		self.assertEqual(compute_billing_start(frappe._dict(start_date=future, mz_direct=1)), getdate(future))
 
-	# ---- E1: token + context -------------------------------------------------------
+	# ---- the old self-service door is closed -----------------------------------------
 
-	def test_token_gates_the_context(self):
+	def test_guest_activation_endpoint_is_gone(self):
+		self.assertFalse(hasattr(activation, "activate"))
+		self.assertFalse(hasattr(activation, "_activate"))
 		doc = self._make_trial(add_days(nowdate(), 14))
-		url = activation.get_activation_url(doc.name)
+		url = activation.get_activation_url(doc.name)   # old links still resolve to the info page
 		self.assertIn(f"contract={doc.name}", url)
-		self.assertIn("token=", url)
+		self.assertTrue(activation.is_valid_token(doc.name, activation.get_activation_token(doc.name)))
 
-		bad = activation.get_activation_context(doc.name, "0000000000000000")
-		self.assertFalse(bad.valid)
+	# ---- the request ------------------------------------------------------------------
 
-		ctx = activation.get_activation_context(doc.name, activation.get_activation_token(doc.name))
-		self.assertTrue(ctx.valid)
-		self.assertFalse(ctx.already_signed)
-		self.assertEqual(ctx.contract.name, doc.name)
-		self.assertTrue(ctx.plans)
+	def test_request_opens_one_pending_review_and_moves_the_stage(self):
+		from ai_saas.saas.fixed_lines import activation_requested
 
-	def test_activate_refuses_bad_token_and_unaccepted_terms(self):
 		doc = self._make_trial(add_days(nowdate(), 14))
-		with self.assertRaises(frappe.PermissionError):
-			activation._activate(doc.name, "0000000000000000", accept_terms=1)
-		with self.assertRaises(frappe.ValidationError):
-			activation._activate(doc.name, activation.get_activation_token(doc.name), accept_terms=0)
-		self.assertEqual(frappe.db.get_value("Contract", doc.name, "is_signed"), 0)
+		with patch("ai_saas.saas.crm.report_for_contract", return_value=None) as report:
+			first = activation.request_activation(doc.name, "WhatsApp", "quero activar")
+			second = activation.request_activation(doc.name, "email")
+		self.assertTrue(first)
+		self.assertEqual(first, second)                      # one pending review per contract
+		self.assertEqual(report.call_args[0][1], "Cloud - Activation Requested")
+		review = frappe.get_doc("MZ Overdue Review", first)
+		self.track("MZ Overdue Review", review.name)
+		self.assertEqual((review.review_status, review.origin), ("Pending Review", "Pedido do Cliente"))
+		self.assertIn("WhatsApp", review.notes)
+		self.assertIn("email", review.notes)
+		self.assertTrue(activation_requested(doc.name))      # trial cadence stops chasing them
 
-	# ---- E1 + E2 + E3: the signature through the save path -------------------------
+	# ---- the team activates -----------------------------------------------------------
 
-	def test_activation_signs_creates_subscription_and_stamps_billing_start(self):
-		future = add_days(nowdate(), 14)
-		doc = self._make_trial(future)
-		token = activation.get_activation_token(doc.name)
-
+	def test_activate_on_the_review_signs_bills_today_and_mails(self):
+		self._billing_address()
+		doc = self._make_trial(add_days(nowdate(), 14))
+		with patch("ai_saas.saas.crm.report_for_contract", return_value=None):
+			review_name = activation.request_activation(doc.name, "WhatsApp")
+		self.track("MZ Overdue Review", review_name)
 		with patch("ai_saas.saas.provisioning.provision_tenant"), \
-		     patch("ai_saas.saas.activation.send_lifecycle_email") as mail:
-			result = activation._activate(
-				doc.name, token, plan=OTHER_PLAN, tax_id="400765432",
-				address_line1="Av. 25 de Setembro, 100", city="Maputo", accept_terms=1,
-			)
-		self.assertTrue(result["ok"])
-		mail.assert_called_once_with("activated", doc.name)  # the confirmation every activator gets
+		     patch("ai_saas.saas.activation.send_lifecycle_email") as mail, \
+		     patch("ai_saas.saas.whatsapp.send_for_contract") as wa:
+			review = frappe.get_doc("MZ Overdue Review", review_name)
+			review.review_status = "Activate"
+			review.save(ignore_permissions=True)
+		mail.assert_called_once_with("activated", doc.name)
+		wa.assert_called_once_with("activated", doc.name)
 
 		c = frappe.db.get_value(
 			"Contract", doc.name,
-			["is_signed", "status", "mz_subscription_plan", "mz_linked_subscription", "mz_billing_start", "signed_on"],
+			["is_signed", "status", "mz_linked_subscription", "mz_billing_start", "signed_on", "mz_account_manager"],
 			as_dict=True,
 		)
 		self.assertEqual(c.is_signed, 1)
-		self.assertEqual(c.status, "Active")                 # native recompute ran -> save path
+		self.assertEqual(c.status, "Active")                  # native recompute ran -> save path
 		from ai_saas.saas.tenant_lifecycle import account_phase
-		self.assertEqual(account_phase(doc.name), "Active")  # derived: signed + site up
-		self.assertEqual(c.mz_subscription_plan, OTHER_PLAN) # plan corrected at signing (B3)
-		self.assertTrue(c.mz_linked_subscription)            # Subscription created
-		self.assertEqual(str(c.mz_billing_start), str(future))  # E2/E3: later of the two dates
+		self.assertEqual(account_phase(doc.name), "Active")
+		self.assertTrue(c.mz_linked_subscription)
+		self.assertEqual(getdate(c.mz_billing_start), getdate(nowdate()))  # first invoice at activation
 		self.assertTrue(c.signed_on)
-		self.assertEqual(
-			str(frappe.db.get_value("Subscription", c.mz_linked_subscription, "start_date")), str(future)
-		)
-		# Verification 6: E2 depends on ERPNext generating the first invoice only on an exact
-		# date match. If an upgrade relaxes this, E2's "issue today" shortcut becomes a duplicate.
-		sub = frappe.get_doc("Subscription", c.mz_linked_subscription)
-		self.assertTrue(sub.can_generate_new_invoice(future))
-		self.assertFalse(sub.can_generate_new_invoice(add_days(future, 1)))
-		self.assertFalse(sub.can_generate_new_invoice(add_days(future, -1)))
-		self.assertEqual(frappe.db.get_value("Customer", TEST_CUSTOMER, "tax_id"), "400765432")
-		addr = activation._get_billing_address(TEST_CUSTOMER)
-		self.assertEqual(addr.address_type, "Billing")
-		self.assertEqual(addr.city, "Maputo")
-
-		# Idempotent: a second click is a no-op.
-		again = activation._activate(doc.name, token, accept_terms=1)
-		self.assertTrue(again.get("already_signed"))
+		self.assertEqual(frappe.db.get_value("Subscription Plan Detail", {"parent": c.mz_linked_subscription}, "qty"), 1)
+		# A signed contract cannot be activated twice, nor asked for again.
+		with self.assertRaises(frappe.ValidationError):
+			activation.sign_contract(doc.name)
+		self.assertIsNone(activation.request_activation(doc.name, "email"))
 		self.assertEqual(frappe.db.count("Subscription", {"party": TEST_CUSTOMER}), 1)
 
-	# ---- Package pricing: nothing to choose but the plan ----------------------------
-
-	def test_activation_bills_one_package(self):
+	def test_activation_needs_a_real_nuit_and_a_billing_address(self):
 		doc = self._make_trial(add_days(nowdate(), 14))
-		with patch("ai_saas.saas.provisioning.provision_tenant"), \
-		     patch("ai_saas.saas.activation.send_lifecycle_email"):
-			activation._activate(doc.name, activation.get_activation_token(doc.name), accept_terms=1)
-		sub = frappe.db.get_value("Contract", doc.name, "mz_linked_subscription")
-		self.assertEqual(frappe.db.get_value("Subscription Plan Detail", {"parent": sub}, "qty"), 1)
-
-	def test_guest_cannot_move_to_or_from_a_plan_sold_directly(self):
-		from ai_saas.tests.helpers import CORP_PLAN
-
-		doc = self._make_trial(add_days(nowdate(), 14))
-		token = activation.get_activation_token(doc.name)
-		with self.assertRaises(frappe.ValidationError):
-			activation._activate(doc.name, token, plan=CORP_PLAN, accept_terms=1)
-		frappe.db.set_value("Contract", doc.name, "mz_subscription_plan", CORP_PLAN, update_modified=False)
-		with self.assertRaises(frappe.ValidationError):
-			activation._activate(doc.name, token, plan=OTHER_PLAN, accept_terms=1)
-		self.assertEqual(frappe.db.get_value("Contract", doc.name, "is_signed"), 0)
-		# The page shows such a contract its own plan as a fixed line.
-		ctx = activation.get_activation_context(doc.name, token)
-		self.assertEqual(ctx.fixed_plan.name, CORP_PLAN)
-
-	def test_billing_address_update_path_and_nuit_validation(self):
-		doc = self._make_trial(add_days(nowdate(), 14))
-		token = activation.get_activation_token(doc.name)
-		frappe.get_doc({"doctype": "Address", "address_title": TEST_CUSTOMER, "address_type": "Shipping",
-		                "address_line1": "Maputo", "city": "Maputo", "country": "Mozambique",
-		                "links": [{"link_doctype": "Customer", "link_name": TEST_CUSTOMER}]}).insert(ignore_permissions=True)
-		with self.assertRaises(frappe.ValidationError):
-			activation._activate(doc.name, token, tax_id="12", accept_terms=1)
-		with patch("ai_saas.saas.contract_lifecycle._setup_subscription"), patch("ai_saas.saas.provisioning.provision_tenant"):
-			activation._activate(doc.name, token, tax_id="400 123 456", address_line1="Rua Nova, 1", city="Beira", accept_terms=1)
-		addr = activation._get_billing_address(TEST_CUSTOMER)
-		self.assertEqual((addr.address_type, addr.address_line1, addr.city), ("Billing", "Rua Nova, 1", "Beira"))
-		self.assertEqual(frappe.db.count("Address", {"address_title": TEST_CUSTOMER}), 1)   # updated, not duplicated
-		self.assertEqual(frappe.db.get_value("Customer", TEST_CUSTOMER, "tax_id"), "400123456")
-
-	def test_customer_without_nuit_gives_the_real_one_at_activation(self):
-		"""Signed up with a placeholder NUIT: the page asks for it, and signing waits for a real one."""
-		frappe.db.set_value("Customer", TEST_CUSTOMER, "tax_id", "")
-		doc = self._make_trial(add_days(nowdate(), 14))
-		token = activation.get_activation_token(doc.name)
-		self.assertTrue(activation.get_activation_context(doc.name, token).needs_nuit)
-		for missing_or_fake in (None, "111111111", "123456789"):
+		with self.assertRaises(frappe.ValidationError):      # no billing address
+			activation.sign_contract(doc.name)
+		self._billing_address()
+		for missing_or_fake in ("", "111111111", "123456789"):
+			frappe.db.set_value("Customer", TEST_CUSTOMER, "tax_id", missing_or_fake)
 			with self.assertRaises(frappe.ValidationError):
-				activation._activate(doc.name, token, tax_id=missing_or_fake, accept_terms=1)
+				activation.sign_contract(doc.name)
 		self.assertEqual(frappe.db.get_value("Contract", doc.name, "is_signed"), 0)
-		with patch("ai_saas.saas.contract_lifecycle._setup_subscription"), patch("ai_saas.saas.provisioning.provision_tenant"):
-			activation._activate(doc.name, token, tax_id="400 765 432", accept_terms=1)
-		self.assertEqual(frappe.db.get_value("Customer", TEST_CUSTOMER, "tax_id"), "400765432")
-
-	def test_activation_while_suspended_reactivates(self):
-		doc = self._make_trial(add_days(nowdate(), -3), prov_status="Suspended")
-		token = activation.get_activation_token(doc.name)
+		frappe.db.set_value("Customer", TEST_CUSTOMER, "tax_id", "400765432")
 		with patch("ai_saas.saas.contract_lifecycle._setup_subscription"), \
 		     patch("ai_saas.saas.provisioning.provision_tenant"), \
+		     patch("ai_saas.saas.activation.send_lifecycle_email"), \
+		     patch("ai_saas.saas.whatsapp.send_for_contract"):
+			activation.sign_contract(doc.name, by_user="Administrator")
+		self.assertEqual(frappe.db.get_value("Contract", doc.name, "is_signed"), 1)
+
+	def test_activation_while_suspended_reactivates(self):
+		self._billing_address()
+		doc = self._make_trial(add_days(nowdate(), -3), prov_status="Suspended")
+		with patch("ai_saas.saas.contract_lifecycle._setup_subscription"), \
+		     patch("ai_saas.saas.provisioning.provision_tenant"), \
+		     patch("ai_saas.saas.activation.send_lifecycle_email"), \
+		     patch("ai_saas.saas.whatsapp.send_for_contract"), \
 		     patch("ai_saas.saas.tenant_lifecycle.reactivate") as react:
-			activation._activate(doc.name, token, accept_terms=1)
+			activation.sign_contract(doc.name)
 		react.assert_called_once()
 		self.assertEqual(react.call_args[0][0], doc.name)
 		self.assertEqual(frappe.db.get_value("Contract", doc.name, "is_signed"), 1)

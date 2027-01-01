@@ -31,8 +31,8 @@ class TestMessaging(FunnelTestCase):
 	def test_delivery_email_renders_trial_copy_with_both_links(self):
 		self.assertTrue(frappe.db.exists("Email Template", WELCOME_EMAIL_TEMPLATE))
 		email = provisioning._render_welcome_email(self.prov, "https://x/update-password?key=abc")
-		self.assertIn("/activar?contract=" + self.contract.name, email["message"])
-		self.assertIn(provisioning.get_booking_url(), email["message"])
+		self.assertIn("wa.me/258842167117?text=Ol%C3%A1%2C%20quero%20activar%20a%20conta%20" + self.contract.mz_tenant, email["message"])
+		self.assertNotIn("/activar", email["message"])
 		self.assertNotIn("/book_appointment", email["message"])
 		self.assertIn("key=abc", email["message"])
 		self.assertIn(frappe.utils.formatdate(self.contract.start_date), email["message"])
@@ -45,14 +45,15 @@ class TestMessaging(FunnelTestCase):
 		email = provisioning._render_welcome_email(self.prov, "https://x/reset")
 		self.assertIn("7 dias", email["message"])
 		self.assertNotIn("/activar", email["message"])
-		self.assertIn("activa", email["subject"])
+		self.assertNotIn("quero%20activar", email["message"])  # a signed account is not asked to activate
+		self.assertIn("Bem-vindo", email["subject"])
 
 	def test_send_uses_template(self):
 		with patch("frappe.sendmail") as sendmail:
 			provisioning._send_welcome_email(self.prov, "https://x/reset")
 		kwargs = sendmail.call_args.kwargs
 		self.assertEqual(kwargs["recipients"], ["m@example.com"])
-		self.assertIn("/activar", kwargs["message"])
+		self.assertIn("wa.me/258842167117?text=Ol%C3%A1%2C%20quero%20activar%20a%20conta%20", kwargs["message"])
 
 	# ---- D3 ---------------------------------------------------------------------
 
@@ -82,9 +83,11 @@ class TestMessaging(FunnelTestCase):
 			"Notification", filters={"name": ("like", "AI SaaS - Trial - %")},
 			fields=["name", "event", "date_changed", "days_in_advance", "condition", "document_type"],
 		)
-		self.assertEqual(sorted(r.days_in_advance for r in rows), [0, 1, 2, 3, 7])  # 2 = 'Primeira fatura' (Days After creation)
+		# 2 = 'Primeira fatura', 7 twice = 'Dia 7' (Days After creation) and '7 dias' (before the end)
+		self.assertEqual(sorted(r.days_in_advance for r in rows), [0, 1, 2, 3, 7, 7])
 		for r in rows:
-			expected = ("Contract", "Days After", "creation") if "Primeira fatura" in r.name else ("Contract", "Days Before", "start_date")
+			after_creation = "Primeira fatura" in r.name or r.name.endswith("Dia 7")
+			expected = ("Contract", "Days After", "creation") if after_creation else ("Contract", "Days Before", "start_date")
 			self.assertEqual((r.document_type, r.event, r.date_changed), expected, r.name)
 			self.assertNotIn("mz_account_phase", r.condition)  # the phase is derived, never a field
 			self.assertIn("not doc.is_signed", r.condition)
@@ -104,8 +107,9 @@ class TestMessaging(FunnelTestCase):
 		# the Jinja env's own `frappe` (get_all, format_date, hooks methods) applies.
 		# get_context() is the CONDITION's namespace: frappe.utils only.
 		message = frappe.render_template(notif.message, {"doc": doc, "alert": notif, "comments": None})
-		self.assertIn("/activar?contract=" + doc.name, message)
-		self.assertIn(frappe.db.get_single_value("MZ SaaS Settings", "booking_url"), message)
+		# Manual activation: the ask is a WhatsApp to the sales number with the instance prefilled.
+		self.assertIn("wa.me/258842167117?text=Ol%C3%A1%2C%20quero%20activar%20a%20conta%20" + doc.mz_tenant, message)
+		self.assertNotIn("/activar", message)
 		self.assertNotIn("{{", message)
 		self.assertTrue(frappe.safe_eval(notif.condition, None, get_context(doc)))
 		frappe.db.set_value("Contract", doc.name, "is_signed", 1)
@@ -208,10 +212,13 @@ class TestMessaging(FunnelTestCase):
 			"Notification", filters={"document_type": "Sales Invoice", "name": ("like", "AI SaaS%")}, pluck="name"
 		) if n != "AI SaaS - Nota de Crédito"]
 		self.assertGreaterEqual(len(invoice_mails), 7)
+		paid = frappe.copy_doc(invoice)
+		paid.status = "Paid"   # the annual offer fires on the payment, not on the issue
 		for name in invoice_mails:
 			notif = frappe.get_doc("Notification", name)
+			sample = paid if notif.event == "Value Change" else invoice
 			self.assertFalse(frappe.safe_eval(notif.condition, None, get_context(credit)), f"{name} fired on a credit note")
-			self.assertTrue(frappe.safe_eval(notif.condition, None, get_context(invoice)), f"{name} stopped firing on an invoice")
+			self.assertTrue(frappe.safe_eval(notif.condition, None, get_context(sample)), f"{name} stopped firing on an invoice")
 
 		credit_notif = frappe.get_doc("Notification", "AI SaaS - Nota de Crédito")
 		self.assertTrue(frappe.safe_eval(credit_notif.condition, None, get_context(credit)))
@@ -293,7 +300,7 @@ class TestMessaging(FunnelTestCase):
 
 	def test_g3_reaches_an_account_with_no_signup(self):
 		"""The resolver is the only account lookup: a legacy/create_account Opportunity
-		(no MZ Signup anywhere) passes the condition and renders with the /reactivar link."""
+		(no MZ Signup anywhere) passes the condition and renders with the activation ask."""
 		from ai_saas.saas import crm
 
 		frappe.db.set_value("MZ Tenant Provisioning", self.prov.name, "backup_path", "/tmp/x")
@@ -307,7 +314,7 @@ class TestMessaging(FunnelTestCase):
 		record = frappe.get_doc("Notification", "AI SaaS - Conta Encerrada - Dia 3")
 		self.assertTrue(frappe.safe_eval(record.condition, None, {"doc": opp}))
 		html = frappe.render_template(record.message, {"doc": opp, "alert": None, "comments": None})
-		self.assertIn("/reactivar", html)
+		self.assertIn("wa.me/258842167117?text=Ol%C3%A1%2C%20quero%20activar%20a%20conta%20" + self.contract.mz_tenant, html)
 		self.assertNotIn("{{", html)
 
 	def test_an_empty_rendering_never_sends(self):

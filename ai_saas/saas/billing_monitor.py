@@ -91,7 +91,7 @@ def _send_prebilling_email(sub, contract, plan, qty, lead_days):
 <p>Assim que a fatura for emitida, receberá o documento em anexo no email habitual. O prazo de pagamento é de <strong>7 dias</strong> após a emissão.</p>
 <p>Para qualquer esclarecimento, estamos sempre disponíveis:</p>
 <ul>
-  <li>WhatsApp: <strong>+258 87 4444 645</strong></li>
+  <li>WhatsApp: <strong>+258 87 444 4645</strong></li>
   <li>Email: <a href="mailto:contacto@mozeconomia.co.mz">contacto@mozeconomia.co.mz</a></li>
 </ul>
 <p>Com boas energias,<br><strong>Equipa MozEconomia Cloud</strong></p>

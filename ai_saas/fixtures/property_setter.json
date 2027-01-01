@@ -11,5 +11,20 @@
   "property": "reqd",
   "property_type": "Check",
   "value": "1"
+ },
+ {
+  "doc_type": "WhatsApp Account",
+  "docstatus": 0,
+  "doctype": "Property Setter",
+  "doctype_or_field": "DocField",
+  "field_name": "token",
+  "is_system_generated": 0,
+  "modified": "2027-01-01 13:40:00.000000",
+  "module": "AI SaaS",
+  "name": "WhatsApp Account-token-length",
+  "property": "length",
+  "property_type": "Int",
+  "row_name": null,
+  "value": "1000"
  }
 ]

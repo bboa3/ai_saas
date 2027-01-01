@@ -276,22 +276,25 @@ _WELCOME_EMAIL_HTML = """
   <p>{{ greeting }}</p>
   <p>A conta da <strong>{{ customer_name }}</strong> está pronta em
      <a href="{{ site_url }}" style="color:#008000;font-weight:bold">{{ site_name }}</a>.</p>
-  <p><a href="{{ reset_link }}" style="display:inline-block;padding:12px 22px;background:#020202;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">Definir a minha palavra-passe e entrar</a><br>
-     <span style="font-size:12px;color:#5a6270">Utilizador: {{ contact_email }} · esta ligação é de utilização única.</span></p>
+  <p><a href="{{ reset_link }}" style="display:inline-block;padding:12px 22px;background:#020202;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">Definir a palavra-passe e entrar</a><br>
+     <span style="font-size:12px;color:#5a6270">Utilizador: {{ contact_email }} · a ligação só funciona uma vez.</span></p>
   {% if is_signed %}
   <p>O seu plano <strong>{{ plan_summary or plan }}</strong> está activo. As faturas chegam a este email no início de cada período, com <strong>7 dias</strong> de prazo de pagamento.</p>
+  {{ mz_support_line("billing") }}
   {% else %}
-  <p>Tem até <strong>{{ trial_end }}</strong> para experimentar tudo — faturas certificadas, clientes, stock, salários — sem qualquer pagamento. Comece pela primeira fatura: leva 5 minutos e mostra logo se serve ao seu negócio.</p>
-  <p><strong>Activar não custa nada</strong> — a faturação começa no dia em que activar. Quando decidir: <a href="{{ activation_url }}" style="color:#008000;font-weight:bold">activar a minha conta</a>. Plano escolhido: <strong>{{ plan_summary or plan }}</strong> — pode alterá-lo na activação.</p>
-  <p>20 minutos connosco: emitimos a primeira fatura consigo, sem custo — <a href="{{ booking_url }}" style="color:#008000;font-weight:bold">marcar 20 minutos</a>.</p>
+  <p>Até <strong>{{ trial_end }}</strong> pode usar tudo, sem compromisso.</p>
+  <p><strong>O próximo passo é a instalação.</strong> A nossa equipa instala a MozEconomia Cloud nos computadores da {{ customer_name }} {{ mz_modo(contract) }}, e forma quem vai trabalhar com o sistema.</p>
+  {% if from_patrao %}<p>Já tem o Patrão no telemóvel. No computador, a mesma conta dá-lhe mais possibilidades — compras, stock, relatórios completos — e a instalação é feita pela nossa equipa.</p>{% endif %}
+  {{ mz_activation_promise(customer_name) }}
+  {{ mz_activation_ask(contract, customer_name) }}
+  {{ mz_support_line("sales") }}
   {% endif %}
-  <p style="font-size:13px;color:#5a6270">Responda a este email ou fale connosco: <a href="mailto:cloud@mozeconomia.co.mz" style="color:#008000;font-weight:bold">cloud@mozeconomia.co.mz</a> · WhatsApp +258 87 4444 645</p>
   {{ signature }}
 </div>
 """.strip()
 
 
-_WELCOME_EMAIL_SUBJECT = "{% if is_signed %}Bem-vindo à MozEconomia Cloud — conta activa{% else %}A sua conta MozEconomia Cloud está pronta{% endif %}"
+_WELCOME_EMAIL_SUBJECT = "{% if is_signed %}Bem-vindo à MozEconomia Cloud{% else %}A conta da {{ customer_name }} na MozEconomia Cloud está pronta{% endif %}"
 
 _STYLE = "font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#020202"
 _BTN = "display:inline-block;padding:12px 22px;background:#020202;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold"
@@ -299,18 +302,11 @@ _LINK = "color:#008000;font-weight:bold"  # secondary, inline branded link — n
 
 # The communication language's fixed lines — written once, reused verbatim in the
 # Email Templates below and mirrored in fixtures/notification.json.
-HELP_EMAIL = "cloud@mozeconomia.co.mz"
-HELP_WHATSAPP = "+258 87 4444 645"
-SUPPORT_LINE = (
-	f'<p style="font-size:13px;color:#5a6270">Responda a este email ou fale connosco: '
-	f'<a href="mailto:{HELP_EMAIL}" style="{_LINK}">{HELP_EMAIL}</a> · WhatsApp {HELP_WHATSAPP}</p>'
-)
-TRIAL_PROMISE = "<p><strong>Activar não custa nada</strong> — a faturação começa no dia em que activar.</p>"
-CALL_OFFER = (
-	'<p>20 minutos connosco: emitimos a primeira fatura consigo, sem custo — '
-	f'<a href="{{{{ booking_url }}}}" style="{_LINK}">marcar 20 minutos</a>.</p>'
-)
-_FOOTER = SUPPORT_LINE + "{{ signature }}</div>"
+# The communication's fixed lines live in saas/fixed_lines.py and reach the templates as
+# Jinja globals (mz_support_line, mz_activation_ask, mz_como_pagar…), so a number or a bank
+# detail is written once (docs/communication-copy-2027.md §2).
+_FOOTER = '{{ mz_support_line("sales") }}{{ signature }}</div>'
+_FOOTER_BILLING = '{{ mz_support_line("billing") }}{{ signature }}</div>'
 
 # F2/F3: the three lifecycle emails (saas/lifecycle_mail.py builds the context).
 LIFECYCLE_EMAIL_TEMPLATES = {
@@ -325,17 +321,19 @@ LIFECYCLE_EMAIL_TEMPLATES = {
 		"{% else %}.{% endif %}</p>"
 		"<p><strong>Os seus dados estão intactos.</strong> Faturas, clientes, artigos, stock — tudo fica exactamente como o deixou. Nada foi apagado.</p>"
 		"{% if cause == 'trial' %}"
-		"<p>Para voltar a trabalhar basta activar a conta: o acesso é reposto de imediato e a faturação só começa no dia em que activar.</p>"
-		f'<p><a href="{{{{ activation_url }}}}" style="{_BTN}">Activar e continuar de onde parei</a></p>'
+		"<p>Para voltar a trabalhar, peça a activação: a nossa equipa trata de tudo consigo e o acesso volta no mesmo dia.</p>"
+		"{{ mz_activation_ask(contract, customer_name) }}"
 		"{% elif cause == 'overdue' %}"
 		"<p>Para repor o acesso, regularize a fatura em atraso — o acesso volta no próprio dia do pagamento. "
-		"Se já pagou, responda a este email com o comprovativo e tratamos de imediato.</p>"
+		"Se já pagou, envie-nos o comprovativo e tratamos de imediato.</p>"
+		"{% if invoice %}{{ mz_como_pagar(invoice) }}{% endif %}"
 		"{% else %}"
 		'<p>Para repor o acesso, <a href="{{ reactivation_url }}">peça a reactivação</a>, responda a este email ou fale connosco pelo WhatsApp.</p>'
 		"{% endif %}"
 		"<p style=\"font-size:13px\"><strong>Importante:</strong> se a conta permanecer suspensa durante {{ grace_days }} dias será arquivada. "
 		"Guardamos uma cópia de segurança completa, mas o acesso directo deixa de existir e o restauro passa a ser feito pela nossa equipa.</p>"
-		+ _FOOTER,
+		"{% if cause == 'overdue' %}" + _FOOTER_BILLING.replace("</div>", "") + "{% else %}"
+		+ _FOOTER.replace("</div>", "") + "{% endif %}</div>",
 	},
 	"MozEconomia Cloud - Conta Arquivada": {
 		"subject": "A conta MozEconomia Cloud da {{ customer_name }} foi arquivada",
@@ -351,19 +349,23 @@ LIFECYCLE_EMAIL_TEMPLATES = {
 		+ _FOOTER,
 	},
 	"MozEconomia Cloud - Conta Activada": {
-		"subject": "A conta da {{ customer_name }} está activa — bem-vindo à MozEconomia Cloud",
+		"subject": "A {{ customer_name }} está activa na MozEconomia Cloud",
 		"html": f'<div style="{_STYLE}">'
 		"<p>{{ greeting }}</p>"
-		"<p>A conta da <strong>{{ customer_name }}</strong> em {{ site_name }} é agora definitiva. "
-		"Tudo o que registou continua exactamente onde estava — nada foi migrado, nada se perdeu.</p>"
-		f'<p><a href="{{{{ site_url }}}}" style="{_BTN}">Entrar na minha conta</a></p>'
+		"<p>Obrigado pela confiança. A conta da <strong>{{ customer_name }}</strong> está activa — tudo o que registou "
+		"continua exactamente onde estava.</p>"
 		"<table cellpadding=\"4\" cellspacing=\"0\" style=\"border-collapse:collapse;margin:8px 0\">"
+		"<tr><td><strong>Conta</strong></td><td><a href=\"{{ site_url }}\">{{ site_name }}</a></td></tr>"
 		"<tr><td><strong>Plano</strong></td><td>{{ plan_summary or plan }}</td></tr>"
-		"<tr><td><strong>Início da faturação</strong></td><td>{{ billing_start or 'hoje' }}</td></tr>"
+		"<tr><td><strong>Início</strong></td><td>{{ billing_start or 'hoje' }}</td></tr>"
+		"{% if next_invoice %}<tr><td><strong>Próxima fatura</strong></td><td>{{ next_invoice }}</td></tr>{% endif %}"
 		"</table>"
-		"<p>A primeira fatura chega a este email em {{ billing_start or 'breve' }}, com 7 dias de prazo. "
-		"Pagamento por transferência bancária (ABSA, NIB 000200151510200470737) ou E-Mola (+258 87 4444 645), sempre com o número da fatura como referência.</p>"
-		"<p style=\"font-size:13px\">Precisa de mudar de plano ou de corrigir os dados de faturação? Responda a este email e tratamos no próprio dia.</p>"
+		"{% if first_invoice %}<p>A primeira fatura do plano foi emitida hoje e segue em anexo noutro email, com 7 dias "
+		"para pagamento.</p>{{ mz_como_pagar(first_invoice) }}"
+		"{% else %}<p>A primeira fatura do plano chega por email no início do período, com 7 dias para pagamento.</p>"
+		"{% endif %}"
+		"<p>No telemóvel, use o <strong>Patrão</strong> com a mesma conta: faturas em segundos, cotações e despesas com uma foto.</p>"
+		"<p style=\"font-size:13px\">Precisa de mudar de plano ou de corrigir os dados de faturação? Responda a este email.</p>"
 		+ _FOOTER,
 	},
 	"MozEconomia Cloud - Conta Reactivada": {
@@ -374,9 +376,9 @@ LIFECYCLE_EMAIL_TEMPLATES = {
 		"Tudo o que registou está lá, tal como o deixou.</p>"
 		f'<p><a href="{{{{ site_url }}}}" style="{_BTN}">Entrar na minha conta</a></p>'
 		"{% if is_trial %}"
-		"<p>O período experimental foi prolongado até <strong>{{ new_trial_end or trial_end }}</strong>. "
-		"Active a conta antes dessa data e não volta a haver interrupção: "
-		'<a href="{{ activation_url }}">activar agora</a>.</p>'
+		"<p>O período de experiência foi prolongado até <strong>{{ new_trial_end or trial_end }}</strong>. "
+		"Para não voltar a haver interrupção, peça já a activação.</p>"
+		"{{ mz_activation_ask(contract, customer_name) }}"
 		"{% else %}"
 		"<p>O seu plano <strong>{{ plan_summary or plan }}</strong> está activo e as faturas continuam a chegar a este email.</p>"
 		"{% endif %}"
@@ -535,7 +537,7 @@ com prazo de pagamento de 7 dias.</li>
 Os dados permanecem intactos durante a suspensão e a reactivação restaura o serviço integralmente.</li>
 <li><strong>Dados.</strong> Os dados pertencem ao cliente. Em caso de encerramento da conta é
 efectuada uma cópia de segurança completa antes de qualquer remoção.</li>
-<li><strong>Suporte.</strong> cloud@mozeconomia.co.mz · +258 87 4444 645.</li>
+<li><strong>Suporte.</strong> cloud@mozeconomia.co.mz · +258 84 216 7117.</li>
 </ol>
 """.strip()
 
