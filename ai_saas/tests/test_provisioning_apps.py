@@ -67,7 +67,7 @@ class TestAppsForSegment(FrappeTestCase):
 		frappe.db.set_value("Subscription Plan", TEST_PLAN, "mz_users_included", 0)
 		frappe.db.set_value("Subscription Plan", OTHER_PLAN, "mz_users_included", 9)  # the team's number
 		ensure_plan_users()
-		self.assertEqual(frappe.db.get_value("Subscription Plan", TEST_PLAN, "mz_users_included"), 6)
+		self.assertEqual(frappe.db.get_value("Subscription Plan", TEST_PLAN, "mz_users_included"), 5)
 		self.assertEqual(frappe.db.get_value("Subscription Plan", OTHER_PLAN, "mz_users_included"), 9)
 		frappe.db.rollback()
 

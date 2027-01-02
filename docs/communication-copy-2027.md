@@ -562,8 +562,10 @@ WhatsApp · UTILITY · from 87:
 
 ## 8. Upsell to annual (relationship register; replies go to 87)
 
-Saving shown is computed per plan: monthly 12 × «mensal» − «anual» (today 53 988 − 29 990 = **23 998 MT**);
-semiannual 2 × «semestral» − «anual».
+Saving shown is computed per plan, against the annual plan **of the same tier** (Básico → Básico Anual,
+Premium → Premium Anual; `fixed_lines.annual_offer`): monthly 12 × «mensal» − «anual» (site prices: Premium
+53 988 − 44 990 = **8 998 MT**, two months), semiannual 2 × «semestral» − «anual». A tier with no annual plan,
+and Corporativo (per user), get no offer — never another tier's price.
 
 ### U1 — First subscription invoice paid, plan not annual · email only · soft introduction
 The customer has barely used the paid service: thank them, plant the idea, no pressure.
@@ -680,8 +682,9 @@ equipa activar a conta.
 sem custo de instalação. O plano começa a contar no dia da activação. Para activar: chamar
 `request_activation` e responder com A3. Pedir NUIT e endereço para a fatura.
 
-**Plans and prices.** Only the plans published on mozeconomia.co.mz, in MZN with IVA. Today: Premium Mensal
-4 499 MT · Premium Anual 29 990 MT (6 utilizadores). Never invent discounts.
+**Plans and prices.** Only the plans published on mozeconomia.co.mz, in MZN with IVA. Read them from the
+Subscription Plans; the site shows Básico 1 299 / 12 990, Profissional 2 999 / 29 990, Premium 4 499 / 44 990
+(mês / ano, the year costs ten months), with 2 / 3 / 5 users (`mz_users_included`, decided 2027-01-02). Never invent discounts.
 
 **Money.** Pagamentos, comprovativos, faturas em atraso, troca de plano → "Para pagamentos, fale com a nossa
 equipa no WhatsApp +258 87 444 4645" + link. Never confirm a payment.

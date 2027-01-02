@@ -346,6 +346,7 @@ def _state_payload(doc, echo_fields=True):
 		payload["fields"] = {f: doc.get(f) for f in PUBLIC_FIELDS}
 	if doc.status in ("Provisioning", "Complete") and doc.subdomain:
 		payload["site_url"] = f"https://{doc.subdomain}{domain_for(doc.mz_domain)}"
+		payload["instance"] = doc.subdomain
 	if doc.status == "Failed":
 		payload["message"] = ("A criação da sua conta está a demorar mais do que o esperado. "
 		                      "A nossa equipa já foi avisada e vai contactá-lo.")

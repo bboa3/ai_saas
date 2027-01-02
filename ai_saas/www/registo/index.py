@@ -68,6 +68,7 @@ def build_context(context, domain):
 
 	context.tax_regimes = list(TAX_REGIMES)
 	context.trial_days = frappe.db.get_single_value("MZ SaaS Settings", "trial_length_days") or 14
+	context.apps = _apps() if not context.theme else None
 
 	plan = (frappe.form_dict.get("plan") or "").strip()
 	context.preselected_plan = plan if any(p.name == plan for p in context.plans) else (
@@ -84,3 +85,19 @@ def build_context(context, domain):
 			context.resume = _state_payload(doc)
 			context.token = token
 	return context
+
+
+def _apps() -> dict:
+	"""What the waiting screen offers while the account is created (MozEconomia form only): the
+	Patrão store links from MZ SaaS Settings (a store with no link is not shown) and the WhatsApp
+	request for the Desktop installation — the activation text the inbound hook already knows."""
+	from ai_saas.saas.fixed_lines import ACTIVATION_TEXT
+	from ai_saas.saas.settings import SALES_WHATSAPP, get_settings
+
+	settings = get_settings()
+	return {
+		"play": settings.patrao_play_url or "",
+		"appstore": settings.patrao_appstore_url or "",
+		"whatsapp": "".join(ch for ch in SALES_WHATSAPP if ch.isdigit()),
+		"installText": ACTIVATION_TEXT,
+	}

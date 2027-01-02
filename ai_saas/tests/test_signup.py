@@ -370,6 +370,7 @@ class TestSignup(FrappeTestCase):
 			frappe.set_user("Administrator")
 		self.assertEqual(r["state"], "progress")
 		self.assertIn(SLUG, r["site_url"])
+		self.assertEqual(r["instance"], SLUG)  # the waiting screen's WhatsApp text names it
 
 		doc = frappe.get_doc("MZ Signup", {"resume_token": token})
 		self.assertEqual(doc.status, "Provisioning")
@@ -590,6 +591,32 @@ class TestSignup(FrappeTestCase):
 		st = signup._status(token)
 		self.assertEqual(st["state"], "complete")
 		self.assertIn(SLUG, st["site_url"])
+
+
+class TestWaitingScreenApps(FrappeTestCase):
+	"""The /registo waiting screen offers the Patrão stores and the Desktop installation on the
+	MozEconomia form; partner forms keep their own look and get none of it."""
+
+	def _context(self, domain):
+		from ai_saas.www.registo.index import build_context
+
+		return build_context(frappe._dict(), domain)
+
+	def test_mozeconomia_form_offers_the_apps(self):
+		from ai_saas.saas.provisioning import DEFAULT_DOMAIN
+
+		apps = self._context(DEFAULT_DOMAIN).apps
+		self.assertIn("play.google.com", apps["play"])
+		self.assertIn("apps.apple.com", apps["appstore"])
+		self.assertEqual(apps["whatsapp"], "258842167117")
+		self.assertIn("{instance}", apps["installText"])
+		# The text the inbound WhatsApp hook reads as an activation request.
+		from ai_saas.saas.whatsapp import ACTIVATION_WORDS
+
+		self.assertTrue(any(w in apps["installText"].lower() for w in ACTIVATION_WORDS))
+
+	def test_partner_form_gets_no_apps(self):
+		self.assertIsNone(self._context(".erp.curati.co.mz").apps)
 
 
 class TestSlugAI(FrappeTestCase):

@@ -196,11 +196,11 @@ class TestContractLifecycle(FunnelTestCase):
 		from ai_saas.saas.activation import plan_summary, plan_users
 
 		cost = frappe.db.get_value("Subscription Plan", TEST_PLAN, "cost")
-		frappe.db.set_value("Subscription Plan", TEST_PLAN, "mz_users_included", 6)
+		frappe.db.set_value("Subscription Plan", TEST_PLAN, "mz_users_included", 5)
 		package = self._make_contract(is_signed=0)
 		self.assertEqual(plan_summary(package.name),
-		                 f"{TEST_PLAN} — {fmt_money(cost, currency='MZN')}/mês, 6 utilizadores incluídos")
-		self.assertEqual(plan_users(package.name), 6)
+		                 f"{TEST_PLAN} — {fmt_money(cost, currency='MZN')}/mês, 5 utilizadores incluídos")
+		self.assertEqual(plan_users(package.name), 5)
 
 		corp = self._make_contract(is_signed=0, plan=CORP_PLAN, users=5, tenant=TEST_SLUG + "-2")
 		self.assertIn("5 utilizadores × ", plan_summary(corp.name))  # noqa: RUF001

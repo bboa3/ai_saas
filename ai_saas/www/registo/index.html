@@ -23,6 +23,7 @@ fbq('init', {{ meta_pixel_id | tojson }}); fbq('track', 'PageView');
     route: {{ route | tojson }},
     presetIndustry: {{ (preset_industry or "") | tojson }},
     pixel: {{ (meta_pixel_id or "") | tojson }},
+    apps: {{ (apps or none) | tojson }},
     assetVersion: {{ (asset_version or 0) | tojson }}
   };
 </script>
@@ -153,6 +154,37 @@ fbq('init', {{ meta_pixel_id | tojson }}); fbq('track', 'PageView');
     <p class="reg__lead" id="reg-done-text">Estamos a preparar o seu servidor. Isto demora normalmente 5 a 15 minutos — pode fechar esta página: o email de entrega chega com o acesso.</p>
     <a class="reg__btn reg__btn--link" id="reg-done-link" hidden>Entrar na minha conta</a>
     <button type="button" class="reg__link" id="reg-restart" style="margin-top:12px" hidden>Começar um novo registo</button>
+    {% if apps %}
+    <div class="reg__apps" id="reg-apps" hidden>
+      <div class="reg__apps-phone" id="reg-apps-phone" hidden>
+        <h2 class="reg__apps-title" id="reg-apps-title">Já agora, instale o Patrão neste telemóvel</h2>
+        <p class="reg__apps-lead">Quando a conta ficar pronta, entra com o mesmo email e vê as vendas da empresa no bolso.</p>
+        <div class="reg__stores" id="reg-stores">
+          <a class="reg__store" id="reg-store-play" href="{{ apps.play }}" target="_blank" rel="noopener" hidden>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3l13 9-13 9z"/></svg>
+            <span><small>Disponível na</small>Google Play</span>
+          </a>
+          <a class="reg__store" id="reg-store-apple" href="{{ apps.appstore }}" target="_blank" rel="noopener" hidden>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+            <span><small>Disponível na</small>App Store</span>
+          </a>
+        </div>
+        <a class="reg__store-alt" id="reg-store-alt" target="_blank" rel="noopener" hidden></a>
+        <ul class="reg__points">
+          <li><strong>Visão</strong>Vendas do dia e do mês</li>
+          <li><strong>Faturas</strong>Em segundos, IVA feito</li>
+          <li><strong>Despesas</strong>Com uma foto do recibo</li>
+        </ul>
+      </div>
+      <div class="reg__apps-desktop">
+        <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="19" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
+        <div>
+          <p><strong>Nos computadores da empresa</strong>, instalamos o App Desktop consigo, incluído.</p>
+          <a id="reg-install" target="_blank" rel="noopener">Combinar a instalação no WhatsApp →</a>
+        </div>
+      </div>
+    </div>
+    {% endif %}
   </section>
 </div>
 {% endblock %}

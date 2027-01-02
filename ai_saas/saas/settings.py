@@ -35,6 +35,7 @@ BANK_NAME = "ABSA Moçambique"
 BANK_ACCOUNT = "0015102004707"
 BANK_NIB = "000200151510200470737"
 PATRAO_PLAY_URL = "https://play.google.com/store/apps/details?id=co.mz.mozeconomia.patrao"
+PATRAO_APPSTORE_URL = "https://apps.apple.com/mz/app/patr%C3%A3o-fatura%C3%A7%C3%A3o-e-gest%C3%A3o/id6852352515"
 
 
 def whatsapp_url(number: str, text: str = "") -> str:
@@ -105,5 +106,5 @@ def get_settings():
 		auxiliary_max_without_signal=cint(raw.auxiliary_max_without_signal) or 3,
 		meta_pixel_id=(raw.meta_pixel_id or "").strip(),
 		patrao_play_url=(raw.patrao_play_url or PATRAO_PLAY_URL).strip(),
-		patrao_appstore_url=(raw.patrao_appstore_url or "").strip(),
+		patrao_appstore_url=(raw.patrao_appstore_url or PATRAO_APPSTORE_URL).strip(),
 	)

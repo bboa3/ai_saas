@@ -512,3 +512,25 @@ main.page_content {
   font-weight: 400;
   font-size: 12px;
 }
+
+/* ---- apps while the account is created (MozEconomia form only) ---- */
+.reg__apps { margin-top: 28px; text-align: left; display: flex; flex-direction: column; gap: 16px; }
+.reg__apps[hidden], .reg__apps-phone[hidden], .reg__store[hidden], .reg__store-alt[hidden] { display: none; }
+.reg__apps-phone { display: flex; flex-direction: column; gap: 12px; }
+.reg__apps-title { margin: 0; font-size: 1.2rem; line-height: 1.25; }
+.reg__apps-lead { margin: 0; font-size: 0.95rem; line-height: 1.5; color: #4A5D56; }
+.reg__stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.reg__store { min-height: 58px; border-radius: 14px; background: #0F2A22; color: #fff; text-decoration: none;
+  display: flex; align-items: center; gap: 12px; padding: 0 18px; }
+.reg__store:hover { background: #1B3D33; color: #fff; }
+.reg__store span { display: flex; flex-direction: column; line-height: 1.2; font-size: 1.1rem; font-weight: 700; }
+.reg__store small { font-size: 0.75rem; font-weight: 400; opacity: .85; }
+.reg__store-alt { align-self: center; min-height: 44px; display: inline-flex; align-items: center; font-size: 0.9rem; color: var(--reg-accent); }
+.reg__points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.reg__points li { background: var(--reg-accent-tint); border-radius: 12px; padding: 12px 10px; font-size: 0.82rem; line-height: 1.35; color: #2E4640; }
+.reg__points strong { display: block; color: var(--reg-accent); font-size: 0.9rem; margin-bottom: 4px; }
+.reg__apps-desktop { border: 1px solid #D5E3DE; border-radius: 14px; padding: 16px; display: flex; gap: 14px; align-items: flex-start; color: var(--reg-accent); }
+.reg__apps-desktop svg { flex-shrink: 0; }
+.reg__apps-desktop p { margin: 0 0 6px; font-size: 0.92rem; line-height: 1.45; color: #2E4640; }
+.reg__apps-desktop p strong { color: #0F2A22; }
+.reg__apps-desktop a { min-height: 44px; display: inline-flex; align-items: center; font-size: 0.92rem; font-weight: 600; color: var(--reg-accent); }

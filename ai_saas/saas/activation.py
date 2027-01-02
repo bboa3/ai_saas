@@ -73,7 +73,7 @@ def period_label(interval, count=1) -> str:
 def plan_summary(contract_name) -> str:
 	"""The contract's plan as the customer should read it in a message — what it costs
 	and what it includes: "Premium Mensal - MozEconomia Cloud — 4.499,00 MZN/mês,
-	6 utilizadores incluídos"; on a plan billed per user, "… — 5 utilizadores x
+	5 utilizadores incluídos"; on a plan billed per user, "… — 5 utilizadores x
 	2.999,00 MZN = 14.995,00 MZN/mês". Just the plan's name when it has no price,
 	'' when the contract has no plan."""
 	from frappe.utils import cint, flt, fmt_money

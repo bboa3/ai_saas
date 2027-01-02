@@ -83,9 +83,9 @@ def available_apps() -> list:
 # Subscription Plan name starts with ("Premium Mensal - MozEconomia Cloud" → Premium).
 PLAN_TIERS = ("Básico", "Profissional", "Premium", "Corporativo")
 PLAN_GATED_APPS = {"hrms": ("Profissional", "Premium", "Corporativo")}
-# What each package's price includes (pricing of 2026-10-05) — the seed for
+# What each package's price includes (as published on the site, 2027-01-02) — the seed for
 # Subscription Plan.mz_users_included; Corporativo is billed per user and has none.
-PLAN_TIER_USERS = {"Básico": 2, "Profissional": 4, "Premium": 6}
+PLAN_TIER_USERS = {"Básico": 2, "Profissional": 3, "Premium": 5}
 
 
 def plan_tier(plan=None) -> str:

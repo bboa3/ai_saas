@@ -199,28 +199,35 @@ def activation_requested(contract) -> bool:
 
 
 def annual_offer(contract) -> frappe._dict | None:
-	"""The annual plan offer for a non-annual contract (§8): the annual plan, its price and
-	the yearly saving against the contract's plan. None when the contract is already
-	annual or no annual cloud plan exists."""
+	"""The annual plan offer for a non-annual contract (§8): the annual plan of the same tier
+	(Básico → Básico Anual, Premium → Premium Anual), its price and the yearly saving against
+	the contract's plan. None when the contract is already annual, is billed per user
+	(Corporativo, sold by quotation), or its tier has no annual cloud plan — never another
+	tier's price."""
+	from ai_saas.saas.provisioning import plan_tier
+
 	plan_name = frappe.db.get_value("Contract", contract, "mz_subscription_plan")
 	if not plan_name:
 		return None
 	plan = frappe.db.get_value(
-		"Subscription Plan", plan_name, ["cost", "currency", "billing_interval", "billing_interval_count"],
+		"Subscription Plan", plan_name,
+		["cost", "currency", "billing_interval", "billing_interval_count", "mz_per_user"],
 		as_dict=True,
 	)
-	if not plan or plan.billing_interval == "Year" or plan.billing_interval != "Month":
+	if not plan or plan.billing_interval != "Month" or cint(plan.mz_per_user):
 		return None
-	annual = frappe.get_all(
+	tier = plan_tier(plan_name)
+	if not tier:
+		return None
+	candidates = frappe.get_all(
 		"Subscription Plan",
-		filters={"mz_cloud_plan": 1, "billing_interval": "Year", "billing_interval_count": 1},
-		fields=["name", "plan_name", "cost", "currency"],
+		filters={"mz_cloud_plan": 1, "billing_interval": "Year", "billing_interval_count": 1, "mz_per_user": 0},
+		fields=["name", "cost", "currency"],
 		order_by="cost asc",
-		limit=1,
 	)
+	annual = next((p for p in candidates if plan_tier(p.name) == tier), None)
 	if not annual:
 		return None
-	annual = annual[0]
 	periods = 12 / (cint(plan.billing_interval_count) or 1)
 	saving = plan.cost * periods - annual.cost
 	if saving <= 0:

@@ -273,11 +273,39 @@
   }
   console.log("registo.js", cfg.assetVersion || "");
 
+  // ---- the apps while the account is created (MozEconomia form only) --------
+  // The store for this phone leads; the other store is a small link; a computer sees both.
+  // A store with no link in MZ SaaS Settings is never shown; with none for this phone, the
+  // Patrão part stays hidden and only the Desktop installation remains.
+  function showApps(r) {
+    var a = cfg.apps, box = $("#reg-apps");
+    if (!a || !box) return;
+    var ua = navigator.userAgent || "";
+    var ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
+    var play = $("#reg-store-play"), apple = $("#reg-store-apple"), alt = $("#reg-store-alt");
+    var mine = ios ? (a.appstore ? apple : null) : android ? (a.play ? play : null) : null;
+    var other = ios ? (a.play ? play : null) : android ? (a.appstore ? apple : null) : null;
+    if (mine) {
+      mine.hidden = false;
+      if (other) { alt.href = other.href; alt.textContent = ios ? "Tem Android? Abrir na Google Play" : "Tem iPhone? Abrir na App Store"; alt.hidden = false; }
+    } else if (!ios && !android) {
+      $("#reg-apps-title").textContent = "Já agora, instale o Patrão no seu telemóvel";
+      play.hidden = !a.play; apple.hidden = !a.appstore;
+    }
+    $("#reg-apps-phone").hidden = !(mine || (!ios && !android && (a.play || a.appstore)));
+    var instance = (r && r.instance) || val("subdomain") || "";
+    var text = a.installText.replace("{instance}", instance).replace("  ", " ");
+    $("#reg-install").href = "https://wa.me/" + a.whatsapp + "?text=" + encodeURIComponent(text);
+    box.hidden = false;
+  }
+
   // ---- terminal states + polling -------------------------------------------
   var pollTimer = null, pollDelay = 15000;
   function terminal(r) {
     show("progress");
     var title = $("#reg-done-title"), text = $("#reg-done-text"), link = $("#reg-done-link"), spin = $("#reg-spinner");
+    var apps = $("#reg-apps");
+    if (r.state === "progress" || r.state === "complete") showApps(r); else if (apps) apps.hidden = true;
     if (r.state === "progress") {
       pollTimer = setTimeout(function () {
         api("status", { token: token }).then(function (s) { pollDelay = 15000; terminal(s); })
